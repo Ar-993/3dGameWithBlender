@@ -15,13 +15,13 @@ internal sealed class LevelDoor(DoorDefinition definition, int nodeIndex, HashSe
     public float Angle { get; private set; }
     public BoundingBox ClosedBounds { get; private set; }
     public BoundingBox Bounds { get; private set; }
-    public IReadOnlyList<Level.TriangleCollider> Colliders { get; private set; } = [];
+    public IReadOnlyList<TriangleCollider> Colliders { get; private set; } = [];
     public string InteractionText => $"{(TargetOpen ? "ЗАКРЫТЬ" : "ОТКРЫТЬ")} {Definition.DisplayName}";
     public float InteractionDistance => Definition.InteractionDistance;
     public void Interact() => TargetOpen = !TargetOpen;
     internal void SetAngle(float value) => Angle = value;
     internal void RememberClosedBounds() => ClosedBounds = Bounds;
-    internal void SetColliders(List<Level.TriangleCollider> colliders)
+    internal void SetColliders(List<TriangleCollider> colliders)
     {
         Colliders = colliders;
         Bounds = colliders.Select(triangle => triangle.Bounds).Aggregate(BoundingBox.CreateMerged);

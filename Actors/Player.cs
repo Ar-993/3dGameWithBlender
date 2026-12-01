@@ -19,7 +19,7 @@ public sealed class Player
     public int Health => stats.Health;
     public int MaxHealth => stats.MaxHealth;
     public bool IsDead => stats.IsDead;
-    public Level.Platform? CurrentPlatform => physics.CurrentPlatform;
+    public LevelPlatform? CurrentPlatform => physics.CurrentPlatform;
     public bool AttackShouldDealDamage => attack.ShouldDealDamage;
     public int AttackDamage => attack.Damage;
     public float AttackRange => attack.Range;

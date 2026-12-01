@@ -103,8 +103,8 @@ internal sealed class ItemCatalog : IDisposable
 
         CompiledModel model = GetOrLoadModel(definitionData);
         Matrix normalization = ItemModelTransform.FitToHeight(
-            model.Data, model.Hierarchy, definitionData.Height);
-        ItemDefinition definition = CreateDefinition(definitionData, model, normalization);
+            model.Data, model.Hierarchy, definitionData.Height, out BoundingBox bounds);
+        ItemDefinition definition = CreateDefinition(definitionData, bounds);
 
         itemType = new LoadedItemType(definition, model, normalization, definitionData.Weapon);
         loadedItemTypesById.Add(itemId, itemType);
@@ -126,15 +126,11 @@ internal sealed class ItemCatalog : IDisposable
         return model;
     }
 
-    private static ItemDefinition CreateDefinition(
-        ItemDefinitionData data,
-        CompiledModel model,
-        Matrix normalization)
+    private static ItemDefinition CreateDefinition(ItemDefinitionData data, BoundingBox bounds)
     {
-        BoundingBox bounds = ItemModelTransform.GetBindPoseBounds(model.Data, model.Hierarchy);
-        Vector3 normalizedMin = Vector3.Transform(bounds.Min, normalization);
-        Vector3 normalizedMax = Vector3.Transform(bounds.Max, normalization);
-        Vector3 halfExtents = (normalizedMax - normalizedMin) * 0.5f;
+        Vector3 halfExtents = (bounds.Max - bounds.Min) * 0.5f;
+        // У плоской модели тоже должна быть положительная толщина для расчёта физики.
+        halfExtents = Vector3.Max(halfExtents, new Vector3(halfExtents.Y * 0.001f));
 
         return new ItemDefinition(
             id: data.Id,
@@ -145,9 +141,7 @@ internal sealed class ItemCatalog : IDisposable
             spawnAngularVelocity: ItemCatalogVectors.Read(data.SpawnSpin, "spawnSpin"),
             heldYaw: MathHelper.ToRadians(data.HeldYawDegrees),
             bodySettings: data.Physics,
-            interaction: data.Interaction?.ToSettings(),
-            collider: data.Collider?.ToCollider());
-    
+            interaction: data.Interaction?.ToSettings());
     }
 
     private static Dictionary<string, ItemDefinitionData> IndexDefinitions(

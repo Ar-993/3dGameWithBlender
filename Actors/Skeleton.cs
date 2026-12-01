@@ -21,7 +21,7 @@ public class Skeleton : IDisposable
     public int MaxHealth => stats.MaxHealth;
     public bool IsDead => stats.IsDead;
 
-    public Level.Platform? CurrentPlatform => physics.CurrentPlatform;
+    public LevelPlatform? CurrentPlatform => physics.CurrentPlatform;
 
     internal Skeleton(
         CharacterPhysicsComponent physics,

@@ -9,7 +9,13 @@ internal static class ItemModelTransform
     public static Matrix FitToHeight(
         ModelData data,
         ModelHierarchy hierarchy,
-        float height)
+        float height) => FitToHeight(data, hierarchy, height, out _);
+
+    public static Matrix FitToHeight(
+        ModelData data,
+        ModelHierarchy hierarchy,
+        float height,
+        out BoundingBox normalizedBounds)
     {
         ArgumentNullException.ThrowIfNull(data);
         ArgumentNullException.ThrowIfNull(hierarchy);
@@ -25,7 +31,12 @@ internal static class ItemModelTransform
             (bounds.Min.X + bounds.Max.X) * 0.5f,
             bounds.Min.Y,
             (bounds.Min.Z + bounds.Max.Z) * 0.5f);
-        return Matrix.CreateTranslation(-bottomCenter) * Matrix.CreateScale(height / sourceHeight);
+        float scale = height / sourceHeight;
+        var halfExtents = (bounds.Max - bounds.Min) * (scale * 0.5f);
+        normalizedBounds = new BoundingBox(
+            new Vector3(-halfExtents.X, 0f, -halfExtents.Z),
+            new Vector3(halfExtents.X, height, halfExtents.Z));
+        return Matrix.CreateTranslation(-bottomCenter) * Matrix.CreateScale(scale);
     }
 
     public static BoundingBox GetBindPoseBounds(ModelData data, ModelHierarchy hierarchy)

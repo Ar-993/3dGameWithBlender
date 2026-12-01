@@ -9,7 +9,7 @@ internal sealed class CharacterPhysicsComponent
     public Vector3 Position { get; private set; }
     public float Radius { get; }
     public float Height { get; }
-    public Level.Platform? CurrentPlatform { get; private set; }
+    public LevelPlatform? CurrentPlatform { get; private set; }
     public bool IsGrounded => CurrentPlatform is not null;
     public float VerticalVelocity => verticalVelocity;
 
@@ -54,7 +54,7 @@ internal sealed class CharacterPhysicsComponent
         movement.Y = verticalVelocity * deltaTime;
 
         Position = level.MoveCharacter(Position, movement, Radius, Height,
-        CurrentPlatform, ref verticalVelocity, out Level.Platform? platform, obstacles);
+        CurrentPlatform, ref verticalVelocity, out LevelPlatform? platform, obstacles);
         CurrentPlatform = platform;
     }
 }

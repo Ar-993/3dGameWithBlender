@@ -47,7 +47,7 @@ internal sealed class GameplayRenderer : IDisposable
             world.Level.DrawColliders(camera.View, camera.Projection,
                 CreateCharacterBounds(world.Player.Position),
                 CreateCharacterBounds(world.Skeleton.Position),
-                world.Npcs.Capsules);
+                world.Npcs.Capsules, world.Items.Items);
             return;
         }
 

@@ -56,7 +56,7 @@ public sealed class ItemDefinition
         BodySettings = bodySettings ?? new RigidBodySettings();
         BodySettings.Validate();
         Interaction = interaction ?? new ItemCarrySettings();
-        Collider = collider;
+        Collider = collider ?? ItemColliderFitter.Fit(Vector3.UnitY * (height * 0.5f), dimensions);
     }
 
     private static bool Finite(Vector3 value) =>

@@ -94,6 +94,15 @@ public sealed class RigidBody
         }
     }
 
+
+    public ColliderCapsule GetWorldColliderPart(int index)
+    {
+        ColliderCapsule part = shape.Parts[index];
+        return new ColliderCapsule(
+            Center + Vector3.Transform(part.Start, Orientation),
+            Center + Vector3.Transform(part.End, Orientation), part.Radius);
+    }
+
     private float GetStepDuration(float remaining)
     {
         float duration = MathF.Min(remaining, Settings.MaximumStep);

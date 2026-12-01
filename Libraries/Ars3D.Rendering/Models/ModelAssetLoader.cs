@@ -5,12 +5,13 @@ namespace Ars3D.Rendering;
 
 public static class ModelAssetLoader
 {
+
     public static CompiledModel Load(
-        GraphicsDevice graphicsDevice,
-        string modelPath,
-        Texture2D texture,
-        Effect toonEffect,
-        string textureDirectory)
+       GraphicsDevice graphicsDevice,
+       string modelPath,
+       Texture2D texture,
+       Effect toonEffect,
+       string textureDirectory)
     {
         using FileStream modelStream = File.OpenRead(modelPath);
         ModelData modelData = ModelDataIo.Read(modelStream);
@@ -21,6 +22,15 @@ public static class ModelAssetLoader
             texture,
             toonEffect,
             textureDirectory);
+    }
+
+    public static CompiledModel CreateDecal(GraphicsDevice graphicsDevice, MeshData mesh,
+        Texture2D texture, Effect toonEffect)
+    {
+        var data = new ModelData();
+        data.Nodes.Add(new NodeData(mesh.Name, -1, System.Numerics.Matrix4x4.Identity));
+        data.Meshes.Add(mesh);
+        return new CompiledModel(graphicsDevice, data, [texture], [], toonEffect, alphaBlend: true);
     }
 
     public static CompiledModel LoadFromBytes(

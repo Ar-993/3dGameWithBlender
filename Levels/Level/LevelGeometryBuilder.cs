@@ -1,3 +1,4 @@
+﻿
 using Ars3D.ModelFormat;
 using Microsoft.Xna.Framework;
 using System;
@@ -10,9 +11,9 @@ namespace _3DLight.Collision
 {
     internal static class LevelGeometryBuilder
     {
-        public static List<Level.Platform> BuildPlatforms(ModelData modelData, Matrix[] bindPoseGlobalTransforms)
+        public static List<LevelPlatform> BuildPlatforms(ModelData modelData, Matrix[] bindPoseGlobalTransforms)
         {
-            var platforms = new List<Level.Platform>();
+            var platforms = new List<LevelPlatform>();
 
             for (int meshIndex = 0; meshIndex < modelData.Meshes.Count; meshIndex++)
             {
@@ -22,7 +23,7 @@ namespace _3DLight.Collision
 
                 // Имена узлов — только подписи. Любой меш уровня участвует
                 // в коллизиях; Empty/маркеры без геометрии сюда не попадают.
-                platforms.Add(new Level.Platform(
+                platforms.Add(new LevelPlatform(
                     meshIndex,
                     modelData.Nodes[mesh.Node].Name,
                     CalculateMeshBounds(mesh, bindPoseGlobalTransforms)));
@@ -53,11 +54,11 @@ namespace _3DLight.Collision
             return new BoundingBox(minimum, maximum);
         }
 
-        public static List<Level.TriangleCollider> BuildTriangleColliders(
+        public static List<TriangleCollider> BuildTriangleColliders(
             ModelData modelData, Matrix[] bindPoseGlobalTransforms, IReadOnlySet<int>? meshFilter = null)
         {
             const float minimumTriangleAreaSquared = 0.00000001f;
-            var colliders = new List<Level.TriangleCollider>();
+            var colliders = new List<TriangleCollider>();
 
             for (int meshIndex = 0; meshIndex < modelData.Meshes.Count; meshIndex++)
             {
@@ -71,7 +72,7 @@ namespace _3DLight.Collision
                 Vector3[] vertices = GetWorldVertices(mesh, bindPoseGlobalTransforms);
                 // Одна опора на весь меш сохраняет идентичность платформы для ИИ.
                 // Высота контакта вычисляется по грани, а не по этим общим границам.
-                var support = new Level.Platform(
+                var support = new LevelPlatform(
                     meshIndex, nodeName, BoundingBox.CreateFromPoints(vertices));
                 for (int index = 0; index + 2 < mesh.Indices.Length; index += 3)
                 {
@@ -84,7 +85,7 @@ namespace _3DLight.Collision
                         continue;
 
                     normal.Normalize();
-                    colliders.Add(new Level.TriangleCollider(
+                    colliders.Add(new TriangleCollider(
                         nodeName,
                         a,
                         b,

@@ -3,7 +3,7 @@ using Ars3D.Rendering;
 using _3DLight.Collision;
 using _3DLight.Interaction;
 using Microsoft.Xna.Framework;
-using _3DLight;
+using _3DLight; 
 
 namespace Levels.Doors;
 
@@ -18,7 +18,7 @@ internal sealed class LevelDoors
     public Matrix[] LocalTransforms { get; }
     public HashSet<int> MeshIds { get; } = [];
     public IEnumerable<IInteractable> Interactables => doors;
-    public IEnumerable<Level.TriangleCollider> Colliders => doors.SelectMany(door => door.Colliders);
+    public IEnumerable<TriangleCollider> Colliders => doors.SelectMany(door => door.Colliders);
 
     public LevelDoors(ModelData data, ModelHierarchy hierarchy, IReadOnlyList<DoorDefinition> definitions,
         bool discoverNamedDoors = false)
@@ -94,7 +94,7 @@ internal sealed class LevelDoors
             LocalTransforms[node] = hierarchy.LocalTransforms[node];
         }
         hierarchy.CalculateGlobalTransforms(LocalTransforms, globalTransforms);
-        List<Level.TriangleCollider> colliders = LevelGeometryBuilder.BuildTriangleColliders(data, globalTransforms, door.MeshIds);
+        List<TriangleCollider> colliders = LevelGeometryBuilder.BuildTriangleColliders(data, globalTransforms, door.MeshIds);
         if (colliders.Count == 0)
             throw new InvalidDataException($"У двери '{door.Definition.Node}' нет треугольников.");
         door.SetColliders(colliders);
@@ -140,7 +140,7 @@ internal sealed class LevelDoors
         {
             if (!CapsuleCollision.Overlaps(occupant.Bounds, door.Bounds))
                 continue;
-            foreach (Level.TriangleCollider triangle in door.Colliders)
+            foreach (TriangleCollider triangle in door.Colliders)
                 if (CapsuleCollision.GetContact(occupant, triangle).Penetration > 0.001f)
                     return true;
         }

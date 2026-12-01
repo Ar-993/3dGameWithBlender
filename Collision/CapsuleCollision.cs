@@ -21,7 +21,7 @@ internal static class CapsuleCollision
     internal readonly record struct Contact(
         Vector3 AxisPoint, Vector3 SurfacePoint, Vector3 Normal, float Distance, float Penetration);
 
-    internal readonly record struct Hit(float Fraction, Vector3 Normal, Level.TriangleCollider Triangle,
+    internal readonly record struct Hit(float Fraction, Vector3 Normal, TriangleCollider Triangle,
         bool IsActor = false);
 
     public static Contact GetContact(CapsuleShape moving, CapsuleShape obstacle)
@@ -71,11 +71,11 @@ internal static class CapsuleCollision
         return true;
     }
 
-    public static Contact GetContact(CapsuleShape capsule, Level.TriangleCollider triangle)
+    public static Contact GetContact(CapsuleShape capsule, TriangleCollider triangle)
         => GetContact(capsule.AxisStart, capsule.AxisEnd, capsule.Radius, triangle);
 
     public static Contact GetContact(Vector3 axisStart, Vector3 axisEnd, float radius,
-        Level.TriangleCollider triangle)
+        TriangleCollider triangle)
     {
         ClosestSegmentTriangle(axisStart, axisEnd, triangle,
             out Vector3 axisPoint, out Vector3 surfacePoint);
@@ -99,7 +99,7 @@ internal static class CapsuleCollision
     }
 
     public static bool Cast(CapsuleShape capsule, Vector3 movement,
-        IReadOnlyList<Level.TriangleCollider> triangles, out Hit hit)
+        IReadOnlyList<TriangleCollider> triangles, out Hit hit)
     {
         hit = default;
         if (movement.LengthSquared() <= Tiny)
@@ -133,7 +133,7 @@ internal static class CapsuleCollision
     }
 
     private static bool CastTriangle(CapsuleShape capsule, Vector3 movement,
-        Level.TriangleCollider triangle, float maximumTime, out Hit hit)
+        TriangleCollider triangle, float maximumTime, out Hit hit)
     {
         float time = 0f;
         Contact contact = default;
@@ -181,7 +181,7 @@ internal static class CapsuleCollision
         a.Min.Z <= b.Max.Z && a.Max.Z >= b.Min.Z;
 
     private static void ClosestSegmentTriangle(Vector3 start, Vector3 end,
-        Level.TriangleCollider triangle, out Vector3 onSegment, out Vector3 onTriangle)
+        TriangleCollider triangle, out Vector3 onSegment, out Vector3 onTriangle)
     {
         Vector3 direction = end - start;
         float denominator = Vector3.Dot(direction, triangle.Normal);
@@ -223,7 +223,7 @@ internal static class CapsuleCollision
         }
     }
 
-    private static Vector3 ClosestPointOnTriangle(Vector3 point, Level.TriangleCollider triangle)
+    private static Vector3 ClosestPointOnTriangle(Vector3 point, TriangleCollider triangle)
     {
         Vector3 projected = point - triangle.Normal * Vector3.Dot(point - triangle.A, triangle.Normal);
         if (IsInside(projected, triangle))
@@ -236,7 +236,7 @@ internal static class CapsuleCollision
         return Vector3.DistanceSquared(point, closest) <= Vector3.DistanceSquared(point, ca) ? closest : ca;
     }
 
-    private static bool IsInside(Vector3 point, Level.TriangleCollider triangle)
+    private static bool IsInside(Vector3 point, TriangleCollider triangle)
     {
         // Oriented edge tests in the actual 3D plane, including vertical faces.
         const float tolerance = 0.000001f;

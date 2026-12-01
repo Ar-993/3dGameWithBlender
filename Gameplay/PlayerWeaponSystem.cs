@@ -58,7 +58,7 @@ namespace _3DLight.Gameplay
         private static (Vector3 Origin, WeaponHit Hit) TraceShot(
             Level level, FirstPersonCamera camera, Vector3 muzzle, float range, Skeleton skeleton)
         {
-            if (!level.HasItemLineOfSight(camera.Position, muzzle))
+            if (!level.ItemCollision.HasLineOfSight(camera.Position, muzzle))
             {
                 Vector3 toMuzzle = muzzle - camera.Position;
                 WeaponHit obstruction = WeaponRaycast.Cast(level, camera.Position, toMuzzle, toMuzzle.Length(), null);

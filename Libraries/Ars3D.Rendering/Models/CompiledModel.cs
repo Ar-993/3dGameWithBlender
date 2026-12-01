@@ -14,6 +14,7 @@ public sealed class CompiledModel : IDisposable
     private readonly GraphicsDevice graphicsDevice;
     private readonly RuntimeMesh[] runtimeMeshes;
     private readonly Texture2D[] ownedMaterialTextures;
+    private readonly bool alphaBlend;
 
     private readonly Matrix[] localTransforms;
     private readonly Matrix[] globalTransforms;
@@ -23,22 +24,24 @@ public sealed class CompiledModel : IDisposable
     public int NodeCount => Hierarchy.NodeCount;
 
     // Loaded texture ownership transfers only when construction succeeds.
+    // Модель принимает загруженные текстуры только после успешного создания.
     internal CompiledModel(
         GraphicsDevice graphicsDevice,
         ModelData modelData,
         Texture2D[] meshTextures,
         Texture2D[] ownedMaterialTextures,
-        Effect toonEffect)
+        Effect toonEffect,
+        bool alphaBlend = false)
     {
         if (meshTextures.Length != modelData.Meshes.Count)
             throw new ArgumentException("Для каждого меша должна быть задана текстура.", nameof(meshTextures));
 
         this.graphicsDevice = graphicsDevice;
         this.ownedMaterialTextures = ownedMaterialTextures;
+        this.alphaBlend = alphaBlend;
         Data = modelData;
         Hierarchy = new ModelHierarchy(modelData);
         localTransforms = (Matrix[])Hierarchy.LocalTransforms.Clone();
-        globalTransforms = new Matrix[Hierarchy.NodeCount];
 
         var createdMeshes = new List<RuntimeMesh>(modelData.Meshes.Count);
         try
@@ -244,8 +247,7 @@ public sealed class CompiledModel : IDisposable
             Matrix meshWorld = PrepareMeshTransforms(mesh, world);
             bool skinned = mesh.Source.Bones.Length > 0;
             bool transparent = IsTransparent(mesh.Source);
-            // Sorting must follow the animated glass rather than its bind pose.
-            // Opaque meshes do not need CPU skinning; their positions stay on the GPU.
+            // Для сортировки стекла берём текущую позу. Вершины непрозрачных мешей остаются на GPU.
             BoundingBox bounds = transparent && skinned ? CalculateSkinnedBounds(mesh) : mesh.LocalBounds;
             renderQueue.Add(mesh.VertexBuffer, mesh.IndexBuffer, mesh.Effect, mesh.Texture,
                 meshWorld, mesh.BoneTransforms, bounds, skinned,
@@ -261,7 +263,7 @@ public sealed class CompiledModel : IDisposable
         foreach (VertexData vertex in mesh.Source.Vertices)
         {
             Vector3 position = ToXnaVector3(vertex.Position);
-            // Equivalent to mul(position, sum(Bones[index] * weight)) in ModelVertex.fxh.
+            // Повторяем преобразование вершины костями из ModelVertex.fxh.
             Vector3 skinnedPosition =
                 Vector3.Transform(position, mesh.BoneTransforms[vertex.B0]) * vertex.Weights.X +
                 Vector3.Transform(position, mesh.BoneTransforms[vertex.B1]) * vertex.Weights.Y +
@@ -326,14 +328,15 @@ public sealed class CompiledModel : IDisposable
     }
 
     // Classify by the material, not the object's name: a window can also own an opaque frame.
-    private static bool IsTransparent(MeshData mesh)
+    private bool IsTransparent(MeshData mesh)
     {
+        // Декаль использует альфа-канал PNG даже при непрозрачности материала 1.
+        if (alphaBlend)
+            return true;
+
         // Растительность с отсечением альфы рисуем
         // в обычном непрозрачном проходе.
         if (VegetationMaterials.UseAlphaCutOut(mesh))
-        {
-            return false;
-        }
 
         // У материала задана неполная непрозрачность.
         if (mesh.MaterialOpacity < 1f)
@@ -376,7 +379,7 @@ public sealed class CompiledModel : IDisposable
         SceneLighting lighting)
     {
         Matrix meshWorld = PrepareMeshTransforms(runtimeMesh, modelWorld);
-        // Animated bounds change with the pose; do not cull them using static vertex bounds.
+        // Границы анимированной геометрии зависят от позы, поэтому статические границы не подходят.
         if (runtimeMesh.Source.Bones.Length == 0 &&
             lighting.Fog.IsFullyFogged(runtimeMesh.LocalBounds, meshWorld, cameraPosition))
             return;

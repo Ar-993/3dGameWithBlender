@@ -6,13 +6,13 @@ internal sealed class TriangleSpatialIndex
 {
     private const int LeafSize = 8;
 
-    private readonly Level.TriangleCollider[] triangles;
+    private readonly TriangleCollider[] triangles;
     private readonly int[] indices;
     private readonly Node[] nodes;
 
     public int SourceCount => triangles.Length;
 
-    public Level.TriangleCollider this[int index] =>
+    public TriangleCollider this[int index] =>
         triangles[index];
 
     private readonly record struct Node(
@@ -23,7 +23,7 @@ internal sealed class TriangleSpatialIndex
         int Right);
 
     public TriangleSpatialIndex(
-        IReadOnlyList<Level.TriangleCollider> source)
+        IReadOnlyList<TriangleCollider> source)
     {
         triangles = source.ToArray();
         indices = Enumerable.Range(0, triangles.Length).ToArray();

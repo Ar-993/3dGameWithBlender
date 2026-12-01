@@ -2,6 +2,8 @@ using Ars3D.Items;
 using Ars3D.Items.Physics;
 using Microsoft.Xna.Framework;
 using NumericsVector = System.Numerics.Vector3;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace _3DLight.Items;
 
@@ -28,6 +30,8 @@ internal sealed class ItemDefinitionData
     public ItemCarrySettingsData? Interaction { get; init; }
     public WeaponData? Weapon { get; init; }
     public ItemColliderData? Collider { get; init; }
+    [JsonPropertyName("collider")]
+    public JsonElement LegacyCollider { get; init; }
 }
 
 internal sealed class ItemColliderData
