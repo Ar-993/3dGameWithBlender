@@ -44,6 +44,23 @@ Run("100 instances share one definition and retain unique instance IDs", () =>
         !type.FullName!.Contains("Santa", StringComparison.OrdinalIgnoreCase)), "Asset-specific public types leaked into the library");
 });
 
+Run("automatic fitting creates one or two capsules and preserves explicit C# shapes", () =>
+{
+    var narrow = new ItemDefinition("narrow", "Narrow", height: 1f, halfExtents: new(0.1f, 0.5f, 0.1f));
+    ColliderCapsule capsule = narrow.Collider.Capsules.Single();
+    Near(capsule.Start, new Vector3(0f, 0.1f, 0f));
+    Near(capsule.End, new Vector3(0f, 0.9f, 0f));
+
+    var wide = new RigidBody(Vector3.Zero, 0.1f, 0.2f, new Vector3(0.4f, 0.1f, 0.7f));
+    Require(wide.ColliderPartCount == 2, "Wide body should use two capsules");
+    Near(wide.GetWorldColliderPart(0).Start, new Vector3(-0.2f, 0.1f, -0.5f));
+    Near(wide.GetWorldColliderPart(1).End, new Vector3(0.2f, 0.1f, 0.5f));
+
+    var explicitShape = new ItemCollider([new ColliderCapsule(Vector3.One, Vector3.One, 0.25f)]);
+    var explicitDefinition = new ItemDefinition("explicit", "Explicit", collider: explicitShape);
+    Require(ReferenceEquals(explicitDefinition.Collider, explicitShape), "Explicit collider was replaced");
+});
+
 Run("free rigid items fall, spin and rotate around their center of mass", () =>
 {
     var definition = new ItemDefinition("body", "Moving body", spawnAngularVelocity: new Vector3(0.8f, 1.2f, 0.4f));

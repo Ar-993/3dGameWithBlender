@@ -1,18 +1,20 @@
 [
   {
-    "node": "6twelve",
+    "wall": "6twelve",
+    "side": "-x",
     "texture": "sigil.png",
-    "position": [ -2.11, 1.75, -17.0 ],
-    "normal": [ -1, 0, 0 ],
-    "size": [ 1.25, 1.62 ],
+    "x": 11.674,
+    "y": 1.625,
+    "size": [1.25, 1.62],
     "whiteBackground": true
   },
   {
-    "node": "6twelve",
+    "wall": "6twelve",
+    "side": "+x",
     "texture": "sigil.png",
-    "position": [ 10.53, 1.75, -25.8 ],
-    "normal": [ 1, 0, 0 ],
-    "size": [ 1.25, 1.62 ],
+    "x": 11.612,
+    "y": 1.625,
+    "size": [1.25, 1.62],
     "whiteBackground": true
   }
 ]

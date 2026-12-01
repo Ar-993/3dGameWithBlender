@@ -22,6 +22,7 @@ InventoryChecks.Run(Run);
 RigidItemChecks.Run(Run);
 RigidInteractionChecks.Run(Run);
 ItemModelTransformChecks.Run(Run);
+DecalFitterChecks.Run(Run);
 FirstPersonChecks.Run(Run);
 GameplayInputChecks.Run(Run);
 ProjectileChecks.Run(Run);
@@ -137,7 +138,7 @@ Run("stationary character stays grounded for 600 frames", () =>
 {
     Level level = Floor(0f);
     Vector3 position = new(0f, 0.05f, 0f);
-    Level.Platform? ground = null;
+    LevelPlatform? ground = null;
     float velocity = 0f;
     for (int frame = 0; frame < 600; frame++)
     {
@@ -190,7 +191,7 @@ Run("unnamed stair risers can be climbed and descended", () =>
     AddQuad(level, "Object.002", new(1f, 0.5f, -1f), new(1f, 1f, -1f),
         new(1f, 1f, 1f), new(1f, 0.5f, 1f));
     Vector3 position = new(-0.6f, 0f, 0f);
-    Level.Platform? ground = Platforms(level)[0];
+    LevelPlatform? ground = Platforms(level)[0];
     float velocity = 0f;
     for (int frame = 0; frame < 40; frame++)
         position = level.MoveCharacter(position, new(0.05f, -0.01f, 0f),
@@ -211,7 +212,7 @@ Run("a tall object is not treated as a climbable step", () =>
     AddQuad(level, "Object.001", new(0f, 0f, -1f), new(0f, 2f, -1f),
         new(0f, 2f, 1f), new(0f, 0f, 1f));
     Vector3 position = new(-0.6f, 0f, 0f);
-    Level.Platform? ground = Platforms(level)[0];
+    LevelPlatform? ground = Platforms(level)[0];
     float velocity = 0f;
     for (int frame = 0; frame < 40; frame++)
         position = level.MoveCharacter(position, new(0.05f, -0.01f, 0f),
@@ -243,7 +244,7 @@ Run("a capsule cannot squeeze onto a step under a low ceiling", () =>
         new(2f, 2f, 1f), new(-2f, 2f, 1f));
     float velocity = 0f;
     Vector3 result = new(-0.36f, 0f, 0f);
-    Level.Platform? ground = Platforms(level)[0];
+    LevelPlatform? ground = Platforms(level)[0];
     for (int frame = 0; frame < 40; frame++)
     {
         result = level.MoveCharacter(result, new(0.1f, -0.01f, 0f),
@@ -277,7 +278,7 @@ Run("rounded head clears an overhang outside the hemisphere", () =>
 Run("a slanted triangle is tested at its actual height", () =>
 {
     Vector3 a = new(0.2f, 2.1f, -1f), b = new(0.2f, 2.1f, 1f), c = new(2f, 0f, 0f);
-    Level.TriangleCollider triangle = new("Slant", a, b, c,
+    TriangleCollider triangle = new("Slant", a, b, c,
         Vector3.Normalize(Vector3.Cross(b - a, c - a)), new(Vector3.Min(a, c), Vector3.Max(b, c)));
     CapsuleShape capsule = new(Vector3.Zero, radius, height);
     Require(CapsuleCollision.GetContact(capsule, triangle).Distance > radius,
@@ -365,7 +366,7 @@ Run("a sphere is the limiting case of a capsule", () =>
 Run("a capsule cast finds a triangle vertex contact", () =>
 {
     Vector3 a = new(0.3f, 1.7f, 0.3f), b = new(2f, 1.7f, 0.3f), c = new(0.3f, 3f, 0.3f);
-    Level.TriangleCollider triangle = new("Vertex", a, b, c,
+    TriangleCollider triangle = new("Vertex", a, b, c,
         Vector3.Normalize(Vector3.Cross(b - a, c - a)), new(Vector3.Min(a, c), Vector3.Max(b, c)));
     CapsuleShape capsule = new(Vector3.Zero, radius, height);
     Require(CapsuleCollision.Cast(capsule, new(0.4f, 0f, 0.4f), new[] { triangle }, out var hit),
@@ -380,7 +381,7 @@ Run("horizontal input does not climb a steep slope", () =>
     AddQuad(level, "Steep", new(0f, 0f, -2f), new(2f, 4f, -2f),
         new(2f, 4f, 2f), new(0f, 0f, 2f));
     Vector3 position = new(-0.6f, 0f, 0f);
-    Level.Platform? ground = Platforms(level)[0];
+    LevelPlatform? ground = Platforms(level)[0];
     float velocity = 0f;
     for (int frame = 0; frame < 40; frame++)
         position = level.MoveCharacter(position, new(0.05f, -0.01f, 0f), radius, height, ground, ref velocity, out ground);
@@ -460,7 +461,7 @@ foreach (string modelPath in args.Where(path => path != "--graphics"))
         Run($"{marker} settles on the imported level floor", () =>
         {
             Require(loaded.Hierarchy.TryGetNodePosition(marker, out Vector3 position), $"Missing marker {marker}");
-            Level.Platform? ground = null;
+            LevelPlatform? ground = null;
             float velocity = 0f;
             for (int frame = 0; frame < 600; frame++)
             {
@@ -491,11 +492,9 @@ static void Require(bool condition, string message)
 static void Near(float actual, float expected) =>
     Require(MathF.Abs(actual - expected) <= 0.002f, $"Expected {expected}, got {actual}");
 
-static List<Level.Platform> Platforms(Level level) =>
-    (List<Level.Platform>)typeof(Level).GetField("platforms", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(level)!;
+static List<LevelPlatform> Platforms(Level level) => level.Geometry.Platforms;
 
-static List<Level.TriangleCollider> Triangles(Level level) =>
-    (List<Level.TriangleCollider>)typeof(Level).GetField("meshColliders", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(level)!;
+static List<TriangleCollider> Triangles(Level level) => level.Geometry.StaticTriangles;
 
 static ModelData HierarchyFixture()
 {
@@ -526,7 +525,7 @@ static void AddQuad(Level level, string name, Vector3 a, Vector3 b, Vector3 c, V
         new(Vector3.Min(first, Vector3.Min(second, third)), Vector3.Max(first, Vector3.Max(second, third)))));
 }
 
-static Vector3 Move(Level level, Vector3 position, Vector3 movement, out Level.Platform? ground)
+static Vector3 Move(Level level, Vector3 position, Vector3 movement, out LevelPlatform? ground)
 {
     float velocity = movement.Y;
     return level.MoveCharacter(position, movement, radius, height, null, ref velocity, out ground);

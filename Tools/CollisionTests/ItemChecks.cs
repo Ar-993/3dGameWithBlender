@@ -25,7 +25,7 @@ internal static class ItemChecks
             Quad(level, "Wall", new(0f, -4f, -4f), new(0f, 4f, -4f),
                 new(0f, 4f, 4f), new(0f, -4f, 4f));
             Vector3 velocity = new(200f, 0f, 0f);
-            Vector3 position = level.MoveItem(new(-4f, 1f, 0f), 0.24f, 0.7f,
+            Vector3 position = level.ItemCollision.MoveCapsuleItem(new(-4f, 1f, 0f), 0.24f, 0.7f,
                 0.1f, ref velocity, out _);
             Require(position.X <= -0.24f, $"Item crossed the wall: {position}");
             Require(velocity.X <= 0f, "Throw velocity was not deflected");
@@ -34,7 +34,7 @@ internal static class ItemChecks
         run("item recovery removes an initial floor overlap", () =>
         {
             Vector3 velocity = Vector3.Zero;
-            Vector3 position = Floor().MoveItem(new(0f, -0.08f, 0f), 0.24f, 0.7f,
+            Vector3 position = Floor().ItemCollision.MoveCapsuleItem(new(0f, -0.08f, 0f), 0.24f, 0.7f,
                 1f / 60f, ref velocity, out _);
             Near(position.Y, CapsuleCollision.SkinWidth);
         });
@@ -161,11 +161,11 @@ internal static class ItemChecks
             Require(interaction.HeldItem == item, "Fixture item was not picked up");
             interaction.Update(level, 0f, feet, eye, forward, false);
             interaction.Update(level, 0f, feet, eye, forward, false, dropPressed: true);
-            Require(item.Position.X <= -item.Radius,
-                $"Camera pitch put the release point behind the wall: {item.Position}");
+            Require(item.Bounds.Max.X <= 0.001f,
+                $"Camera pitch put part of the fitted collider behind the wall: {item.Bounds}");
             item.UpdatePhysics(level, 0.1f);
-            Require(item.Position.X <= -item.Radius,
-                $"The upward throw crossed the wall: {item.Position}");
+            Require(item.Bounds.Max.X <= 0.001f,
+                $"The upward throw crossed the wall: {item.Bounds}");
         });
 
         run("disabled interaction drops the held item and consumes held E", () =>
@@ -209,9 +209,7 @@ internal static class ItemChecks
 
     private static void Quad(Level level, string name, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
     {
-        var triangles = (List<Level.TriangleCollider>)typeof(Level)
-            .GetField("meshColliders", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(level)!;
+        var triangles = level.Geometry.StaticTriangles;
         Add(a, b, c);
         Add(a, c, d);
         void Add(Vector3 first, Vector3 second, Vector3 third) => triangles.Add(new(

@@ -2,6 +2,7 @@ using System.Reflection;
 using _3DLight;
 using _3DLight.Gameplay;
 using _3DLight.Scenes;
+using Ars3D.ModelFormat;
 using Ars3D.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -49,6 +50,27 @@ internal static class SceneGraphicsChecks
                 // BasicEffect создаёт общий шаблон в GraphicsDevice.EffectCache.
                 // Его срок жизни равен устройству, поэтому создаём его до захвата сцены.
                 using (var warmup = new BasicEffect(GraphicsDevice)) { }
+                run("both decals enter the transparent pass and release their GPU resources", () =>
+                {
+                    using FileStream stream = File.OpenRead(Path.Combine(
+                        AppContext.BaseDirectory, "Content", "Models", "gas_station.3dmodel"));
+                    ModelData data = ModelDataIo.Read(stream);
+                    var queue = new SceneRenderQueue(GraphicsDevice);
+                    var lighting = new SceneLighting();
+                    HashSet<GraphicsResource> before = Snapshot(GraphicsDevice);
+                    HashSet<GraphicsResource> owned;
+                    using (LevelDecals decals = LevelDecals.Load(GraphicsDevice, hostEffect, "gas_station",
+                        data, new ModelHierarchy(data)) ?? throw new InvalidOperationException("Missing decals"))
+                    {
+                        owned = Snapshot(GraphicsDevice).Except(before).ToHashSet();
+                        decals.Draw(Matrix.Identity, Matrix.Identity, lighting, queue);
+                        Require(queue.Count == 2 && queue.TransparentCount == 2,
+                            "Both decals must use only the transparent pass");
+                        Require(owned.OfType<Texture2D>().Count() == 1, "The two decals did not share their texture");
+                        queue.Clear();
+                    }
+                    Require(owned.All(resource => resource.IsDisposed), "Decal GPU resources leaked");
+                });
                 run("projectile renderer draws live bullets without changing simulation and releases owned resources", () =>
                 {
                     Texture2D hostTexture = Content.Load<Texture2D>("Assets/Gun/T_PRP_Pistol_Colt_A_BaseColor");

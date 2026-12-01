@@ -145,9 +145,7 @@ internal static class RigidItemChecks
 
     private static void Quad(Level level, string name, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
     {
-        var triangles = (List<Level.TriangleCollider>)typeof(Level)
-            .GetField("meshColliders", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(level)!;
+        var triangles = level.Geometry.StaticTriangles;
         Add(a, b, c);
         Add(a, c, d);
         void Add(Vector3 first, Vector3 second, Vector3 third) => triangles.Add(new(

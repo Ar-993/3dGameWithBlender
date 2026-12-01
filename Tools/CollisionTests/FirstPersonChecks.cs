@@ -199,9 +199,7 @@ internal static class FirstPersonChecks
     private static Level Floor()
     {
         Level floor = new();
-        var triangles = (List<Level.TriangleCollider>)typeof(Level)
-            .GetField("meshColliders", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(floor)!;
+        var triangles = floor.Geometry.StaticTriangles;
         Vector3 a = new(-8f, 0f, -8f), b = new(8f, 0f, -8f),
             c = new(8f, 0f, 8f), d = new(-8f, 0f, 8f);
         Add(a, b, c);

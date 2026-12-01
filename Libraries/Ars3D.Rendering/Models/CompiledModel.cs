@@ -42,6 +42,7 @@ public sealed class CompiledModel : IDisposable
         Data = modelData;
         Hierarchy = new ModelHierarchy(modelData);
         localTransforms = (Matrix[])Hierarchy.LocalTransforms.Clone();
+        globalTransforms = new Matrix[Hierarchy.NodeCount];
 
         var createdMeshes = new List<RuntimeMesh>(modelData.Meshes.Count);
         try
@@ -337,6 +338,9 @@ public sealed class CompiledModel : IDisposable
         // Растительность с отсечением альфы рисуем
         // в обычном непрозрачном проходе.
         if (VegetationMaterials.UseAlphaCutOut(mesh))
+        {
+            return false;
+        }
 
         // У материала задана неполная непрозрачность.
         if (mesh.MaterialOpacity < 1f)

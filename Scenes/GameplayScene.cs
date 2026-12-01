@@ -32,9 +32,6 @@ internal sealed class GameplayScene : IGameScene
         world.LoadContent();
         renderer = new GameplayRenderer(game.GraphicsDevice, content);
         renderer.PostProcessing.Exposure = 1f;
-
-        renderer = new GameplayRenderer(game.GraphicsDevice, content);
-        renderer.PostProcessing.Exposure = 1f;
         renderer.PostProcessing.Saturation = 1f;
         renderer.PostProcessing.VignetteStrength = 0f;
     }

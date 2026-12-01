@@ -15,7 +15,7 @@ public sealed class ItemDefinition
     public float HeldYaw { get; }
     public RigidBodySettings BodySettings { get; }
     public ItemCarrySettings Interaction { get; }
-    public ItemCollider? Collider { get; }
+    public ItemCollider Collider { get; }
 
     public ItemDefinition(
         string id,

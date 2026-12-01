@@ -1,5 +1,8 @@
-﻿using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework;
 
+namespace _3DLight;
+
+// Один меш уровня как опора: идентификатор, имя узла и мировые границы.
 public sealed record LevelPlatform(int Id, string Name, BoundingBox Bounds)
 {
     public float SurfaceY => Bounds.Max.Y;

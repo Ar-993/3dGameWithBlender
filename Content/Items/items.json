@@ -7,15 +7,6 @@
       "textureFolder": "Survival/Textures",
       "height": 0.19,
       "radius": 0.035,
-      "collider": {
-        "capsules": [
-          {
-            "start": [ 0, 0.06, 0.56 ],
-            "end": [ -0.01, 0.168, -0.60 ],
-            "radius": 0.06
-          }
-        ]
-      },
       "interaction": {
         "heldOffset": [ 0.23, -0.36, -0.75 ],
         "throwLift": 1.2,
@@ -59,20 +50,6 @@
       "radius": 0.035,
       "spawnSpin": [ 0.2, 0.3, 0.1 ],
       "heldYawDegrees": 0,
-      "collider": {
-        "capsules": [
-          {
-            "start": [ -0.137, 0.18, 0 ],
-            "end": [ 0.115, 0.18, 0 ],
-            "radius": 0.04
-          },
-          {
-            "start": [ 0.105, 0.136, 0 ],
-            "end": [ 0.137, 0.038, 0 ],
-            "radius": 0.041
-          }
-        ]
-      },
       "interaction": {
         "heldOffset": [ 0.38, -0.55, -0.9 ],
         "throwLift": 1.7,
@@ -88,15 +65,6 @@
       "radius": 0.03,
       "spawnSpin": [ 0.1, 0.5, 0.1 ],
       "heldYawDegrees": 180,
-      "collider": {
-        "capsules": [
-          {
-            "start": [ 0, 0.03, -0.114 ],
-            "end": [ 0, 0.03, 0.114 ],
-            "radius": 0.031
-          }
-        ]
-      },
       "interaction": {
         "heldOffset": [ 0.35, -0.45, -0.7 ],
         "throwLift": 1.5,

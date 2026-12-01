@@ -356,18 +356,8 @@ internal static class InteractionGraphicsChecks
         throw new DirectoryNotFoundException("The screenshot fixture could not find the Ars3D repository.");
     }
 
-    private static void DisposeLevelResources(Level level)
-    {
-        // Level currently has no disposal method. Release the resources created
-        // by this fixture while the owning DesktopGL device is still alive.
-        foreach (string fieldName in new[] { "model", "collisionDebugEffect" })
-        {
-            var resource = typeof(Level)
-                .GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic)!
-                .GetValue(level) as IDisposable;
-            resource?.Dispose();
-        }
-    }
+    // Освобождаем ресурсы уровня, пока устройство DesktopGL ещё живо.
+    private static void DisposeLevelResources(Level level) => level.Dispose();
 
     private static void Require(bool condition, string message)
     {
