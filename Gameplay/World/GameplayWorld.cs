@@ -1,4 +1,7 @@
+using _3DLight;
 using _3DLight.Collision;
+using _3DLight.Gameplay;
+using _3DLight.Gameplay.World;
 using _3DLight.Interaction;
 using _3DLight.Items;
 using _3DLight.Npcs;
@@ -11,7 +14,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
 
-namespace _3DLight.Gameplay;
+namespace Gameplay.World;
 
 // Владеет объектами игрового мира и задаёт порядок симуляции.
 // Получает готовые действия из GameplayInput; отрисовкой занимается GameplayRenderer.
@@ -22,21 +25,20 @@ internal sealed class GameplayWorld : IDisposable
     private readonly LevelSession levelSession;
     private ItemCatalog? itemCatalog;
     private bool disposed;
-    private bool flashlightOn = true;
 
     public Player Player { get; } = GameplayCharacters.CreatePlayer();
     public Skeleton Skeleton { get; } = GameplayCharacters.CreateSkeleton();
     public FirstPersonCamera Camera { get; } = new();
-    public SceneLighting Lighting { get; } = new();
+    
     public Level Level => levelSession.Level;
     public string LevelVersion => levelSession.Version;
     public ItemInteraction Items { get; }
     public InteractionSystem Interactions { get; }
     public ProjectileSystem Projectiles { get; }
     public bool ShowCollisionDebug { get; private set; }
-
     private readonly AudioSystem? audio;
-
+    private readonly WorldLighting worldLighting = new(LevelSession.ModelName);
+    public SceneLighting Lighting => worldLighting.Lighting;
     private CapsuleShape[] doorOccupants = [];
     public NpcSystem Npcs { get; private set; } = null!;
     public DialogueSession Dialogue { get; } = new();
@@ -56,11 +58,6 @@ internal sealed class GameplayWorld : IDisposable
             position: new Vector3(70f, 2f, 5f),
             size: Vector3.One,
             fireRateSeconds: 1.5f));
-
-        Lighting.Fog.Enabled = LevelSession.ModelName == "gas_station";
-        Lighting.Fog.Color = new Color(148, 155, 151);
-        Lighting.Fog.StartDistance = 7f;
-        Lighting.Fog.EndDistance = 28f;
         RoundTimer.Elapsed += ResetCharacters;
     }
 
@@ -131,13 +128,13 @@ internal sealed class GameplayWorld : IDisposable
         UpdateDoors(seconds);
         Skeleton.Update(Player, Level, seconds, Npcs.Capsules);
         Npcs.Update(Level, seconds, CharacterCapsule(Player.Position), CharacterCapsule(Skeleton.Position));
-        Lighting.PointPosition = Player.Position + new Vector3(0f, 1.25f, 0f);
+        worldLighting.UpdatePointPosition(Player.Position);
         Projectiles.Update(seconds, Player);
         UpdateItems(seconds, input);
         Weapons.Update(seconds, Items, Camera, Level, Player, Skeleton,
             weaponEquipped && input.AttackPressed && !input.SuppressInteraction,
             input.ReloadPressed && !input.SuppressInteraction);
-        UpdateFlashlight(input.ToggleFlashlight);
+        worldLighting.UpdateFlashlight(input.ToggleFlashlight, Items, Camera, Player.IsDead);
         ApplyDebugCommands(input);
         RoundTimer.Update(seconds);
     }
@@ -201,17 +198,7 @@ internal sealed class GameplayWorld : IDisposable
         Level.UpdateDoors(seconds, doorOccupants);
     }
 
-    private void UpdateFlashlight(bool togglePressed)
-    {
-        if (togglePressed && Items.HeldItem?.State.Definition.Id == "flashlight")
-            flashlightOn = !flashlightOn;
-
-        bool holdingFlashlight = Items.TryGetHeldLight(Camera.Position, Camera.Forward,
-            out Vector3 lightOrigin, out Vector3 lightDirection);
-        Lighting.FlashlightEnabled = flashlightOn && holdingFlashlight && !Player.IsDead;
-        Lighting.FlashlightPosition = lightOrigin;
-        Lighting.FlashlightDirection = lightDirection;
-    }
+    
 
     private void ApplyDebugCommands(GameplayInputFrame input)
     {

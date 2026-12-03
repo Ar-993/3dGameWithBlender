@@ -2,6 +2,7 @@ using _3DLight.Gameplay;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using _3DLight.Npcs;
+using Gameplay.World;
 
 namespace _3DLight.Scenes;
 
