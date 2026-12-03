@@ -29,11 +29,13 @@ internal sealed class GameplayWorld : IDisposable
     public Player Player { get; } = GameplayCharacters.CreatePlayer();
     public Skeleton Skeleton { get; } = GameplayCharacters.CreateSkeleton();
     public FirstPersonCamera Camera { get; } = new();
-    
+    public DialogueSession Dialogue => worldInteraction.Dialogue;
+
     public Level Level => levelSession.Level;
     public string LevelVersion => levelSession.Version;
-    public ItemInteraction Items { get; }
-    public InteractionSystem Interactions { get; }
+    private readonly WorldInteraction worldInteraction;
+    public ItemInteraction Items => worldInteraction.Items;
+    public InteractionSystem Interactions => worldInteraction.Interactions;
     public ProjectileSystem Projectiles { get; }
     public bool ShowCollisionDebug { get; private set; }
     private readonly AudioSystem? audio;
@@ -41,7 +43,7 @@ internal sealed class GameplayWorld : IDisposable
     public SceneLighting Lighting => worldLighting.Lighting;
     private CapsuleShape[] doorOccupants = [];
     public NpcSystem Npcs { get; private set; } = null!;
-    public DialogueSession Dialogue { get; } = new();
+    
     public PlayerWeaponSystem Weapons { get; private set; } = null!;
     public RoundTimer RoundTimer { get; } = new(60f);
     public FootstepSystem Footsteps { get; } = new();
@@ -52,8 +54,7 @@ internal sealed class GameplayWorld : IDisposable
         this.content = content;
         this.audio = audio;
         levelSession = new LevelSession(content, Player, Skeleton);
-        Items = new ItemInteraction(Player.Definition.Interaction);
-        Interactions = new InteractionSystem(Level.IsInteractionVisible);
+        worldInteraction = new WorldInteraction(Level, Player, Camera, audio);
         Projectiles = new ProjectileSystem(new ShootingCube(
             position: new Vector3(70f, 2f, 5f),
             size: Vector3.One,
@@ -80,57 +81,36 @@ internal sealed class GameplayWorld : IDisposable
         RoundTimer.Start();
     }
 
-    public void SynchronizeInteraction(bool interactDown) => Items.SuppressInput(interactDown);
+    
 
     public void Update(float seconds, GameplayInputFrame input)
     {
         if (Dialogue.IsOpen)
         {
-            UpdateDialogue(seconds, input);
+            worldInteraction.UpdateDialogue(seconds, input);
             return;
         }
-
         levelSession.Update();
-        if (!input.SuppressInteraction && !Player.IsDead && input.SelectedSlot >= 0)
-            Items.SelectSlot(input.SelectedSlot);
+        worldInteraction.SelectSlot(input);
         bool weaponEquipped = Items.HeldItem?.Weapon is not null;
         UpdatePlayer(seconds, input, allowMelee: !weaponEquipped);
-        UpdateWorldInteraction(input);
+        worldInteraction.UpdateWorldInteraction(input, Npcs.TalkTargets);
         if (Dialogue.IsOpen)
             return;
 
         UpdateSimulation(seconds, input, weaponEquipped);
     }
 
-    private void UpdateDialogue(float seconds, GameplayInputFrame input)
-    {
-        Items.SuppressInput(input.InteractDown);
-        Dialogue.Update(seconds, input.InteractPressed, input.CloseDialoguePressed);
-        if (input.InteractPressed && Dialogue.IsOpen)
-            audio?.Play("dialogue");
-    }
-
-    private void UpdateWorldInteraction(GameplayInputFrame input)
-    {
-        Interactions.Update(Level.Interactables.Concat(Npcs.TalkTargets), Camera.Position, Camera.Forward,
-            input.InteractPressed, !input.SuppressInteraction && !Player.IsDead);
-        if (input.InteractPressed && Interactions.Target is LevelDoor)
-            audio?.Play("door");
-        if (Dialogue.IsOpen)
-        {
-            audio?.Play("dialogue");
-            Items.SuppressInput(input.InteractDown);
-        }
-    }
-
     private void UpdateSimulation(float seconds, GameplayInputFrame input, bool weaponEquipped)
     {
-        UpdateDoors(seconds);
+        worldInteraction.UpdateDoors(seconds, CharacterCapsule(Player.Position),
+            CharacterCapsule(Skeleton.Position),
+            Npcs.Capsules);
         Skeleton.Update(Player, Level, seconds, Npcs.Capsules);
         Npcs.Update(Level, seconds, CharacterCapsule(Player.Position), CharacterCapsule(Skeleton.Position));
         worldLighting.UpdatePointPosition(Player.Position);
         Projectiles.Update(seconds, Player);
-        UpdateItems(seconds, input);
+        worldInteraction.UpdateItems(seconds, input);
         Weapons.Update(seconds, Items, Camera, Level, Player, Skeleton,
             weaponEquipped && input.AttackPressed && !input.SuppressInteraction,
             input.ReloadPressed && !input.SuppressInteraction);
@@ -166,40 +146,6 @@ internal sealed class GameplayWorld : IDisposable
         ApplyPlayerAttack();
         Camera.UpdateMatrices(Player.Position, graphicsDevice.Viewport.AspectRatio);
     }
-
-    private void UpdateItems(float seconds, GameplayInputFrame input)
-    {
-        // Маршрутизация одной кнопки: мировое действие не должно одновременно подбирать предмет.
-        if (input.SuppressInteraction || Interactions.Target is not null)
-            Items.SuppressInput(input.InteractDown);
-
-        WorldItem? previousItem = Items.HeldItem;
-
-        Items.Update(
-            Level,
-            seconds,
-            Player.Position,
-            Camera.Position,
-            Camera.Forward,
-            eDown: input.InteractDown,
-            canInteract: !Player.IsDead,
-            selectedSlot: input.SelectedSlot,
-            dropPressed: input.DropPressed);
-
-        if (input.InteractPressed && Items.HeldItem is { } pickedUp && pickedUp != previousItem)
-            audio?.Play("pickup");
-    }
-
-    private void UpdateDoors(float seconds)
-    {
-        doorOccupants[0] = CharacterCapsule(Player.Position);
-        doorOccupants[1] = CharacterCapsule(Skeleton.Position);
-        Npcs.Capsules.CopyTo(doorOccupants.AsSpan(2));
-        Level.UpdateDoors(seconds, doorOccupants);
-    }
-
-    
-
     private void ApplyDebugCommands(GameplayInputFrame input)
     {
         if (input.ToggleLighting)
@@ -216,6 +162,7 @@ internal sealed class GameplayWorld : IDisposable
             Skeleton.TakeDamage(Player.AttackDamage);
         }
     }
+    public void SynchronizeInteraction(bool interactDown) => Items.SuppressInput(interactDown);
 
     public void Dispose()
     {

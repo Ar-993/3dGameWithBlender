@@ -1,8 +1,8 @@
 using _3DLight.Gameplay;
-using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Content;
 using _3DLight.Npcs;
 using Gameplay.World;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Content;
 
 namespace _3DLight.Scenes;
 
