@@ -39,6 +39,8 @@ internal sealed class NpcConfiguration
                 throw new InvalidDataException($"У skin '{id}' укажи idleClip и walkClip.");
             if (!float.IsFinite(skin.VisualYawDegrees))
                 throw new InvalidDataException($"У skin '{id}' visualYawDegrees должен быть конечным числом.");
+            if (!float.IsFinite(skin.DeathEndNormalized) || skin.DeathEndNormalized is <= 0f or > 1f)
+                throw new InvalidDataException($"У skin '{id}' deathEndNormalized должен быть больше 0 и не больше 1.");
         }
 
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -50,6 +52,12 @@ internal sealed class NpcConfiguration
                 throw new InvalidDataException($"Повторяется id NPC '{actor.Id}'.");
             if (actor.Skin is null || !Skins.ContainsKey(actor.Skin))
                 throw new InvalidDataException($"У NPC '{actor.Id}' неизвестный skin '{actor.Skin}'.");
+            if (actor.ChasesPlayer)
+            {
+                NpcSkin skin = Skins[actor.Skin];
+                if (string.IsNullOrWhiteSpace(skin.RunClip) || string.IsNullOrWhiteSpace(skin.AttackClip))
+                    throw new InvalidDataException($"У NPC '{actor.Id}' укажи runClip и attackClip в skin.");
+            }
 
             actor.Validate();
         }
@@ -61,6 +69,10 @@ internal sealed class NpcSkin
     public string Model { get; init; } = "";
     public string IdleClip { get; init; } = "Idle";
     public string WalkClip { get; init; } = "Walk";
+    public string? RunClip { get; init; }
+    public string? AttackClip { get; init; }
+    public string? DeathClip { get; init; }
+    public float DeathEndNormalized { get; init; } = 1f;
     public string? TalkClip { get; init; }
     public float VisualYawDegrees { get; init; }
 }
@@ -70,6 +82,9 @@ internal sealed class NpcDefinition
     public string Id { get; init; } = "";
     public string Skin { get; init; } = "";
     public string Behavior { get; init; } = "patrol";
+    public bool ChasesPlayer => Behavior == "chasePlayer";
+    public NpcWaypoint? Spawn { get; init; }
+    public int? MaxHealth { get; init; }
     public float Speed { get; init; } = 1.35f;
     public float Radius { get; init; } = 0.3f;
     public float Height { get; init; } = 1.75f;
@@ -91,6 +106,13 @@ internal sealed class NpcDefinition
             throw new InvalidDataException($"У NPC '{Id}' waitSeconds должен быть неотрицательным конечным числом.");
         if (Route is not { Length: >= 2 } || Array.Exists(Route, point => point is null))
             throw new InvalidDataException($"У NPC '{Id}' route должен содержать хотя бы две заполненные точки.");
+        if (ChasesPlayer && Spawn is null)
+            throw new InvalidDataException($"У NPC '{Id}' укажи spawn.");
+        if (!ChasesPlayer &&
+            (Route is not { Length: >= 2 } || Array.Exists(Route, point => point is null)))
+            throw new InvalidDataException($"У NPC '{Id}' route должен содержать хотя бы две заполненные точки.");
+        if (MaxHealth is <= 0)
+            throw new InvalidDataException($"У NPC '{Id}' maxHealth должен быть больше нуля.");
     }
 }
 

@@ -38,6 +38,7 @@ internal sealed class StatsComponent
 
         return appliedDamage;
     }
+    public void ResetHealth() => Health = MaxHealth;
 
     public void Heal(int amount)
     {

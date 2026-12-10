@@ -1,4 +1,5 @@
 ﻿using _3DLight.Items;
+using _3DLight.Npcs;
 using Camera;
 using Items;
 using Microsoft.Xna.Framework;
@@ -25,7 +26,8 @@ namespace _3DLight.Gameplay
         }
 
         public void Update(float seconds, ItemInteraction inventory, FirstPersonCamera camera,
-            Level level, Player player, Skeleton skeleton, bool firePressed, bool reloadPressed)
+    Level level, Player player, Skeleton skeleton, IReadOnlyList<NpcController> npcs,
+    bool firePressed, bool reloadPressed)
         {
             traceRemaining = Math.Max(0f, traceRemaining - seconds);
             WorldItem? held = player.IsDead ? null : inventory.HeldItem;
@@ -37,26 +39,29 @@ namespace _3DLight.Gameplay
             if (reloadPressed && weapon.TryReload())
                 audio?.Play("reload");
             if (firePressed && weapon.TryFire())
-                Fire(weapon, inventory, camera, level, skeleton);
+                Fire(weapon, inventory, camera, level, skeleton, npcs);
         }
 
         private void Fire(WeaponState weapon, ItemInteraction inventory, FirstPersonCamera camera,
-            Level level, Skeleton skeleton)
+    Level level, Skeleton skeleton, IReadOnlyList<NpcController> npcs)
         {
             audio?.Play("shot");
 
             var pose = inventory.GetHeldPose(camera.Position, camera.Forward);
             Vector3 muzzle = GetMuzzlePosition(weapon, pose);
-            (shotOrigin, WeaponHit shot) = TraceShot(level, camera, muzzle, weapon.Definition.Range, skeleton);
+            (shotOrigin, WeaponHit shot) = TraceShot(level, camera, muzzle, weapon.Definition.Range, skeleton, npcs);
             shotEnd = shot.Position;
             hitTarget = shot.HitTarget;
             traceRemaining = TraceDuration;
-            if (hitTarget)
+            if (shot.Npc is { } npc)
+                npc.TakeDamage(weapon.Definition.Damage);
+            else if (hitTarget)
                 skeleton.TakeDamage(weapon.Definition.Damage);
         }
 
         private static (Vector3 Origin, WeaponHit Hit) TraceShot(
-            Level level, FirstPersonCamera camera, Vector3 muzzle, float range, Skeleton skeleton)
+    Level level, FirstPersonCamera camera, Vector3 muzzle, float range, Skeleton skeleton,
+    IReadOnlyList<NpcController> npcs)
         {
             if (!level.ItemCollision.HasLineOfSight(camera.Position, muzzle))
             {
@@ -67,10 +72,10 @@ namespace _3DLight.Gameplay
 
             BoundingBox? target = skeleton.IsDead ? null : GetTargetBounds(skeleton.Position);
             // Луч камеры выбирает цель, а выстрел идёт к ней от дула.
-            WeaponHit aim = WeaponRaycast.Cast(level, camera.Position, camera.Forward, range, target);
+            WeaponHit aim = WeaponRaycast.Cast(level, camera.Position, camera.Forward, range, target, npcs);
             Vector3 direction = aim.Position - muzzle;
             float shotRange = Math.Min(direction.Length() + 0.02f, range);
-            return (muzzle, WeaponRaycast.Cast(level, muzzle, direction, shotRange, target));
+            return (muzzle, WeaponRaycast.Cast(level, muzzle, direction, shotRange, target, npcs));
         }
 
         private static BoundingBox GetTargetBounds(Vector3 feet)

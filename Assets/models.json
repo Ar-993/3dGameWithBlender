@@ -32,6 +32,12 @@
       "output": "../Content/Models/christmas_santa.3dmodel"
     },
     {
+      "name": "npc_monster_psx",
+      "source": "../Content/Assets/Monster/MonsterPSX.fbx",
+      "output": "../Content/Models/npc_monster_psx.3dmodel",
+      "importEmbeddedClips": true
+    },
+    {
       "name": "flashlight_model",
       "source": "Flashlight/flashLight.fbx",
       "output": "../Content/Models/flashlight_model.3dmodel"

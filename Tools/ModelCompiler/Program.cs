@@ -161,7 +161,8 @@ static void CompileManifestEntry(
     ModelData model = AssimpModelImporter.Import(
         sourcePath,
         modelEntry.Clips,
-        manifestDirectory);
+        manifestDirectory,
+        modelEntry.ImportEmbeddedClips);
 
     if (modelEntry.RootNode is { } root)
         model = ExtractStaticItem(model, root, modelEntry.RotationDegrees);
@@ -184,6 +185,7 @@ internal sealed class ModelEntry
     public string Source { get; set; } = "";
     public string Output { get; set; } = "";
     public Dictionary<string, string>? Clips { get; set; }
+    public bool ImportEmbeddedClips { get; set; }
     public string? RootNode { get; set; }
     public float[] RotationDegrees { get; set; } = [0f, 0f, 0f];
 }

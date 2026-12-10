@@ -9,7 +9,8 @@ internal static class AssimpModelImporter
     public static ModelData Import(
         string sourcePath,
         Dictionary<string, string>? clipFiles,
-        string manifestDirectory)
+        string manifestDirectory,
+        bool importEmbeddedClips = false)
     {
         using var importer = new AssimpContext();
         importer.SetConfig(new Assimp.Configs.FBXPreservePivotsConfig(true));
@@ -38,6 +39,12 @@ internal static class AssimpModelImporter
             meshOwnerNodes,
             nodeIndices,
             transposeMatrices);
+
+        if (importEmbeddedClips)
+        {
+            foreach (Animation animation in sourceScene.Animations)
+                model.Clips.Add(ConvertClip(animation.Name, animation, nodeIndices));
+        }
 
         AddAnimationClips(
             importer,
@@ -336,9 +343,9 @@ internal static class AssimpModelImporter
     }
 
     private static ClipData ConvertClip(
-        string clipName,
-        Scene scene,
-        Dictionary<string, int> nodeIndices)
+    string clipName,
+    Scene scene,
+    Dictionary<string, int> nodeIndices)
     {
         if (scene.AnimationCount == 0)
         {
@@ -346,7 +353,14 @@ internal static class AssimpModelImporter
                 $"Файл клипа '{clipName}' не содержит анимацию.");
         }
 
-        Animation sourceAnimation = scene.Animations[0];
+        return ConvertClip(clipName, scene.Animations[0], nodeIndices);
+    }
+
+    private static ClipData ConvertClip(
+        string clipName,
+        Animation sourceAnimation,
+        Dictionary<string, int> nodeIndices)
+    {
         var clip = new ClipData
         {
             Name = clipName,

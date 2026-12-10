@@ -107,13 +107,13 @@ internal sealed class GameplayWorld : IDisposable
             CharacterCapsule(Skeleton.Position),
             Npcs.Capsules);
         Skeleton.Update(Player, Level, seconds, Npcs.Capsules);
-        Npcs.Update(Level, seconds, CharacterCapsule(Player.Position), CharacterCapsule(Skeleton.Position));
+        Npcs.Update(Level, seconds, Player, CharacterCapsule(Skeleton.Position));
         worldLighting.UpdatePointPosition(Player.Position);
         Projectiles.Update(seconds, Player);
         worldInteraction.UpdateItems(seconds, input);
-        Weapons.Update(seconds, Items, Camera, Level, Player, Skeleton,
-            weaponEquipped && input.AttackPressed && !input.SuppressInteraction,
-            input.ReloadPressed && !input.SuppressInteraction);
+        Weapons.Update(seconds, Items, Camera, Level, Player, Skeleton, Npcs.Actors,
+    weaponEquipped && input.AttackPressed && !input.SuppressInteraction,
+    input.ReloadPressed && !input.SuppressInteraction);
         worldLighting.UpdateFlashlight(input.ToggleFlashlight, Items, Camera, Player.IsDead);
         ApplyDebugCommands(input);
         RoundTimer.Update(seconds);
@@ -156,10 +156,35 @@ internal sealed class GameplayWorld : IDisposable
 
     private void ApplyPlayerAttack()
     {
-        if (Player.AttackShouldDealDamage && !Skeleton.IsDead &&
-            Vector3.Distance(Skeleton.Position, Player.Position) <= Player.AttackRange)
+        if (!Player.AttackShouldDealDamage)
+            return;
+
+        Vector3 feet = Player.Position;
+        Vector3 origin = feet + Vector3.Up * (GameplayCharacters.CharacterCollisionHeight * 0.5f);
+        float nearestDistanceSquared = Player.AttackRange * Player.AttackRange;
+        bool hitSkeleton = !Skeleton.IsDead && IsReachable(CharacterCapsule(Skeleton.Position));
+        NpcController? target = null;
+
+        foreach (NpcController npc in Npcs.Actors)
         {
+            if (npc.Health is > 0 && IsReachable(npc.Capsule))
+                target = npc;
+        }
+
+        if (target is not null)
+            target.TakeDamage(Player.AttackDamage);
+        else if (hitSkeleton)
             Skeleton.TakeDamage(Player.AttackDamage);
+
+        bool IsReachable(CapsuleShape capsule)
+        {
+            float distanceSquared = Vector3.DistanceSquared(feet, capsule.Feet);
+            if (distanceSquared > nearestDistanceSquared ||
+                !Level.ItemCollision.HasLineOfSight(origin, capsule.Feet + Vector3.Up * (capsule.Height * 0.5f)))
+                return false;
+
+            nearestDistanceSquared = distanceSquared;
+            return true;
         }
     }
     public void SynchronizeInteraction(bool interactDown) => Items.SuppressInput(interactDown);

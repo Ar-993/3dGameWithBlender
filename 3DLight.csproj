@@ -54,6 +54,9 @@
     <None Update="Content\Assets\Gun\Pistols_Colt_Bullet_01_A.fbx">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Update="Content\Assets\Monster\MonsterPSX.fbx">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Update="Content\Assets\Player\RogueFalling.fbx">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

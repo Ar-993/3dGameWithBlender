@@ -6,6 +6,7 @@ internal sealed class NpcBrain(float speed)
 {
     private const float ArrivalDistance = 0.18f;
     private const float ArrivalHeightTolerance = 0.55f;
+    private const float RunSpeedMultiplier = 2f;
 
     public NpcIntent Tick(Vector3 position, NpcOrder order, float seconds)
     {
@@ -15,6 +16,7 @@ internal sealed class NpcBrain(float speed)
                 return default;
 
             case NpcOrderKind.GoTo:
+            case NpcOrderKind.RunTo:
                 Vector3 offset = order.Destination - position;
                 float heightDifference = MathF.Abs(offset.Y);
                 offset.Y = 0f;
@@ -25,7 +27,8 @@ internal sealed class NpcBrain(float speed)
                 if (distance < 0.001f)
                     return default;
 
-                float step = MathF.Min(speed * seconds, distance);
+                float moveSpeed = order.Kind == NpcOrderKind.RunTo ? speed * RunSpeedMultiplier : speed;
+                float step = MathF.Min(moveSpeed * seconds, distance);
                 return new(offset / distance * step);
 
             default:

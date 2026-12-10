@@ -2,6 +2,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using _3DLight.Interaction;
+using _3DLight.Gameplay;
 
 namespace _3DLight.Npcs;
 
@@ -16,6 +17,7 @@ internal sealed class NpcSystem : IDisposable
 
     public ReadOnlySpan<CapsuleShape> Capsules => capsules;
     public IEnumerable<IInteractable> TalkTargets => talkTargets;
+    public IReadOnlyList<NpcController> Actors => actors;
 
     public static NpcSystem Load(Level level, string levelName, GraphicsDevice graphics,
         Texture2D fallbackTexture, Effect effect, DialogueSession dialogue)
@@ -51,6 +53,11 @@ internal sealed class NpcSystem : IDisposable
         for (int i = 0; i < actors.Count; i++)
         {
             NpcDefinition definition = actors[i].Definition;
+            if (definition.ChasesPlayer)
+            {
+                spawns[i] = definition.Spawn!.Resolve(level, definition.Id);
+                continue;
+            }
             Vector3[] route = definition.Route.Select(point => point.Resolve(level, definition.Id)).ToArray();
             spawns[i] = replacement.Register(definition.Id, route, definition.WaitSeconds);
         }
@@ -62,12 +69,13 @@ internal sealed class NpcSystem : IDisposable
         director = replacement;
     }
 
-    public void Update(Level level, float seconds, CapsuleShape player, CapsuleShape skeleton)
+    public void Update(Level level, float seconds, Player player, CapsuleShape skeleton)
     {
         if (actors.Count == 0)
             return;
 
-        obstacles[0] = player;
+        CapsuleShape playerCapsule = new(player.Position, player.CollisionRadius, GameplayCharacters.CharacterCollisionHeight);
+        obstacles[0] = playerCapsule;
         obstacles[1] = skeleton;
         for (int i = 0; i < actors.Count; i++)
         {
@@ -76,11 +84,21 @@ internal sealed class NpcSystem : IDisposable
             capsules.AsSpan(i + 1).CopyTo(obstacles.AsSpan(i + 2));
 
             NpcController actor = actors[i];
-            var order = director.Update(actor.Definition.Id, seconds, actor.ReachedDestination);
-            actor.Update(level, order, seconds, obstacles);
+            if (actor.Definition.ChasesPlayer)
+            {
+                int damage = actor.UpdateChase(level, playerCapsule, !player.IsDead, seconds, obstacles);
+                if (damage > 0)
+                    player.TakeDamage(damage);
+            }
+            else
+            {
+                NpcOrder order = director.Update(actor.Definition.Id, seconds, actor.ReachedDestination);
+                actor.Update(level, order, seconds, obstacles);
+            }
             capsules[i] = actor.Capsule;
         }
     }
+
 
     public void Draw(Matrix view, Matrix projection, SceneLighting lighting, SceneRenderQueue queue)
     {

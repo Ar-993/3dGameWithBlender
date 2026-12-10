@@ -5,7 +5,8 @@ namespace _3DLight.Npcs;
 internal enum NpcOrderKind
 {
     Wait,
-    GoTo
+    GoTo,
+    RunTo
 }
 
 internal readonly record struct NpcOrder(

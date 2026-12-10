@@ -72,7 +72,7 @@ internal sealed class NpcTalkTarget(
     public IReadOnlySet<int> MeshIds => NoMeshIds;
     public Vector3 BubbleAnchor => actor.DialogueAnchor;
 
-    public float? GetHitDistance(Ray ray) => ray.Intersects(actor.Capsule.Bounds);
+    public float? GetHitDistance(Ray ray) => actor.IsDead ? null : ray.Intersects(actor.Capsule.Bounds);
 
     public void Interact() => session.Open(actor, script);
 }

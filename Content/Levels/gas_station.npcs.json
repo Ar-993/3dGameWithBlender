@@ -10,6 +10,15 @@
       "idleClip": "Idle",
       "walkClip": "Walk",
       "talkClip": "Talk"
+    },
+    "MonsterPSX": {
+      "model": "npc_monster_psx",
+      "idleClip": "MonsterPSX_Rig|Idle_Watchful",
+      "walkClip": "MonsterPSX_Rig|Walk_Nervous",
+      "runClip": "MonsterPSX_Rig|Run_Frantic",
+      "attackClip": "MonsterPSX_Rig|Attack_Lunge",
+      "deathClip": "MonsterPSX_Rig|WallSlam_Recover",
+      "deathEndNormalized": 0.33333334
     }
   },
   "actors": [
@@ -50,6 +59,16 @@
         { "position": [ 5.0, 0.05, -12.4 ] },
         { "position": [ 2.0, 0.05, -12.4 ] }
       ]
+    },
+    {
+      "id": "MonsterPSX",
+      "skin": "MonsterPSX",
+      "behavior": "chasePlayer",
+      "maxHealth": 100,
+      "speed": 1.9,
+      "radius": 0.35,
+      "height": 1.78,
+      "spawn": { "marker": "MegaMonsterSpawn" }
     }
   ]
 }
