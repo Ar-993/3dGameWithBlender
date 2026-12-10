@@ -68,7 +68,7 @@
       "speed": 1.9,
       "radius": 0.35,
       "height": 1.78,
-      "spawn": { "marker": "MegaMonsterSpawn" }
+      "spawn": { "marker": "MegaMosterSpawn" }
     }
   ]
 }

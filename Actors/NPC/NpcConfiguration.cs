@@ -96,16 +96,14 @@ internal sealed class NpcDefinition
     public void Validate()
     {
         Dialogue?.Validate(Id);
-        if (Behavior != "patrol")
-            throw new InvalidDataException($"У NPC '{Id}' ожидается behavior 'patrol'.");
+        if (Behavior is not ("patrol" or "chasePlayer"))
+            throw new InvalidDataException($"У NPC '{Id}' ожидается behavior 'patrol' или 'chasePlayer'.");
         if (!float.IsFinite(Speed) || Speed <= 0f)
             throw new InvalidDataException($"У NPC '{Id}' speed должен быть положительным конечным числом.");
         if (!float.IsFinite(Radius) || Radius <= 0f || !float.IsFinite(Height) || Height < 2f * Radius)
             throw new InvalidDataException($"У NPC '{Id}' нужны конечные radius > 0 и height >= 2 × radius.");
         if (!float.IsFinite(WaitSeconds) || WaitSeconds < 0f)
             throw new InvalidDataException($"У NPC '{Id}' waitSeconds должен быть неотрицательным конечным числом.");
-        if (Route is not { Length: >= 2 } || Array.Exists(Route, point => point is null))
-            throw new InvalidDataException($"У NPC '{Id}' route должен содержать хотя бы две заполненные точки.");
         if (ChasesPlayer && Spawn is null)
             throw new InvalidDataException($"У NPC '{Id}' укажи spawn.");
         if (!ChasesPlayer &&

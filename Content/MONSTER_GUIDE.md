@@ -6,11 +6,11 @@
 
 ## 1. Импортировать все клипы из FBX
 
-**Было.** В [AssimpModelImporter.cs](Tools/ModelCompiler/AssimpModelImporter.cs) каждый элемент `clips` выбирал `scene.Animations[0]` из указанного FBX.
+**Было.** В [AssimpModelImporter.cs](../Tools/ModelCompiler/AssimpModelImporter.cs) каждый элемент `clips` выбирал `scene.Animations[0]` из указанного FBX.
 
 **Стало.** Флаг `importEmbeddedClips` вызывает импорт всех анимаций из основного FBX с их исходными именами. Словарь `clips` продолжает подключать отдельные FBX.
 
-**Добавить.** В [Program.cs](Tools/ModelCompiler/Program.cs) внутри `ModelEntry` добавь свойство. В `CompileManifestEntry` передай его четвёртым аргументом в `AssimpModelImporter.Import`.
+**Добавить.** В [Program.cs](../Tools/ModelCompiler/Program.cs) внутри `ModelEntry` добавь свойство. В `CompileManifestEntry` передай его четвёртым аргументом в `AssimpModelImporter.Import`.
 
 ~~~csharp
 public bool ImportEmbeddedClips { get; set; }
@@ -89,17 +89,17 @@ private static ClipData ConvertClip(
 
 **Добавить файлы.**
 
-- `MonsterPSX.fbx` → `Assets/Characters_psx/npc_monster_psx/MonsterPSX.fbx`
+- `MonsterPSX.fbx` → `Content/Assets/Monster/MonsterPSX.fbx`
 - `MonsterPSX_Diffuse.png` → `Content/Assets/npc_monster_psx/MonsterPSX_Diffuse.png`
 
-`MonsterPSX.blend` нужен для правок в Blender. При сборке [3DLight.csproj](3DLight.csproj) компилирует FBX и копирует PNG из папок `Content/Assets/npc_*`.
+`MonsterPSX.blend` нужен для правок в Blender. При сборке [3DLight.csproj](../3DLight.csproj) компилирует FBX и копирует PNG из папок `Content/Assets/npc_*`.
 
-**Добавить код.** В массив `models` файла [Assets/models.json](Assets/models.json) вставь объект. Между объектами нужна запятая.
+**Добавить код.** В массив `models` файла [Assets/models.json](../Assets/models.json) вставь объект. Между объектами нужна запятая.
 
 ~~~json
 {
   "name": "npc_monster_psx",
-  "source": "Characters_psx/npc_monster_psx/MonsterPSX.fbx",
+  "source": "../Content/Assets/Monster/MonsterPSX.fbx",
   "output": "../Content/Models/npc_monster_psx.3dmodel",
   "importEmbeddedClips": true
 }
@@ -111,7 +111,7 @@ private static ClipData ConvertClip(
 
 **Стало.** `chasePlayer` берёт одну точку `spawn` и требует клипы бега и атаки. Положительное целое `maxHealth` включает получение урона для любого NPC. Скин может задавать клип смерти и точку остановки внутри него.
 
-**Добавить код.** В `NpcSkin` добавь свойства клипов. Значение `DeathEndNormalized = 1f` соответствует концу полного клипа. [NpcConfiguration.cs](Actors/NPC/NpcConfiguration.cs)
+**Добавить код.** В `NpcSkin` добавь свойства клипов. Значение `DeathEndNormalized = 1f` соответствует концу полного клипа. [NpcConfiguration.cs](../Actors/NPC/NpcConfiguration.cs)
 
 ~~~csharp
 public string? RunClip { get; init; }
@@ -159,7 +159,7 @@ if (!float.IsFinite(skin.DeathEndNormalized) || skin.DeathEndNormalized is <= 0f
     throw new InvalidDataException($"У skin '{id}' deathEndNormalized должен быть больше 0 и не больше 1.");
 ~~~
 
-Добавь запись в объект `skins`. Между записями нужна запятая. [gas_station.npcs.json](Content/Levels/gas_station.npcs.json)
+Добавь запись в объект `skins`. Между записями нужна запятая. [gas_station.npcs.json](Levels/gas_station.npcs.json)
 
 ~~~json
 "MonsterPSX": {
@@ -184,11 +184,11 @@ if (!float.IsFinite(skin.DeathEndNormalized) || skin.DeathEndNormalized is <= 0f
   "speed": 1.9,
   "radius": 0.35,
   "height": 1.78,
-  "spawn": { "position": [ 5.0, -0.4, 30.0 ] }
+  "spawn": { "marker": "MegaMosterSpawn" }
 }
 ~~~
 
-Для переноса спавна в Blender поставь Empty `MonsterPSXSpawn`, переэкспортируй уровень и задай `"spawn": { "marker": "MonsterPSXSpawn" }`.
+Для переноса спавна в Blender передвинь существующий Empty `MegaMosterSpawn` и переэкспортируй уровень. Имя в `spawn.marker` должно совпадать с именем Empty.
 
 | Клип в FBX | Воспроизведение |
 | --- | --- |
@@ -205,7 +205,7 @@ if (!float.IsFinite(skin.DeathEndNormalized) || skin.DeathEndNormalized is <= 0f
 
 **Стало.** `RunTo` удваивает скорость. Контроллер выбирает клип по фактическому движению, проигрывает выпад один раз за атаку и после смертельного урона переключается на анимацию смерти.
 
-**Добавить HP.** В `StatsComponent` добавь `ResetHealth()`. В `NpcController` добавь поле, свойства и метод. [StatsComponent.cs](Component/StatsComponent.cs) · [NpcController.cs](Actors/NPC/NpcController.cs)
+**Добавить HP.** В `StatsComponent` добавь `ResetHealth()`. В `NpcController` добавь поле, свойства и метод. [StatsComponent.cs](../Component/StatsComponent.cs) · [NpcController.cs](../Actors/NPC/NpcController.cs)
 
 ~~~csharp
 // В StatsComponent
@@ -231,14 +231,14 @@ if (definition.MaxHealth is int maxHealth)
     stats = new StatsComponent(maxHealth);
 ~~~
 
-**Добавить код.** В [NpcContracts.cs](Actors/NPC/NpcContracts.cs) добавь `RunTo` после `GoTo`. В [NpcBrain.cs](Actors/NPC/NpcBrain.cs) рядом с остальными константами добавь `private const float RunSpeedMultiplier = 2f;`. В `Tick` допиши `case NpcOrderKind.RunTo:` сразу после `case NpcOrderKind.GoTo:`. Вместо `float step = MathF.Min(speed * seconds, distance);` вставь.
+**Добавить код.** В [NpcContracts.cs](../Actors/NPC/NpcContracts.cs) добавь `RunTo` после `GoTo`. В [NpcBrain.cs](../Actors/NPC/NpcBrain.cs) рядом с остальными константами добавь `private const float RunSpeedMultiplier = 2f;`. В `Tick` допиши `case NpcOrderKind.RunTo:` сразу после `case NpcOrderKind.GoTo:`. Вместо `float step = MathF.Min(speed * seconds, distance);` вставь.
 
 ~~~csharp
 float moveSpeed = order.Kind == NpcOrderKind.RunTo ? speed * RunSpeedMultiplier : speed;
 float step = MathF.Min(moveSpeed * seconds, distance);
 ~~_
 
-В [NpcController.cs](Actors/NPC/NpcController.cs) добавь `using System.Collections.Frozen;` и поля рядом с полями класса.
+В [NpcController.cs](../Actors/NPC/NpcController.cs) добавь `using System.Collections.Frozen;` и поля рядом с полями класса.
 
 ~~~csharp
 private const float DetectionRange = 12f;
@@ -362,7 +362,7 @@ private bool HasClearStrike(Level level, CapsuleShape player)
 
 **Стало.** Система выбирает команду по режиму NPC и применяет урон к игроку через `Player.TakeDamage`. Монстр пользуется общей физикой NPC и возвращается на свой спавн при сбросе маршрутов.
 
-**Добавить код.** В [NpcSystem.cs](Actors/NPC/NpcSystem.cs) добавь `using _3DLight.Gameplay;`. В первом цикле `ResetRoutes` после получения `NpcDefinition definition` вставь.
+**Добавить код.** В [NpcSystem.cs](../Actors/NPC/NpcSystem.cs) добавь `using _3DLight.Gameplay;`. В первом цикле `ResetRoutes` после получения `NpcDefinition definition` вставь.
 
 ~~~csharp
 if (definition.ChasesPlayer)
@@ -395,7 +395,7 @@ else
 }
 ~~~
 
-В [GameplayWorld.cs](Gameplay/World/GameplayWorld.cs) замени вызов.
+В [GameplayWorld.cs](../Gameplay/World/GameplayWorld.cs) замени вызов.
 
 | Было | Стало |
 | --- | --- |
@@ -405,9 +405,9 @@ else
 
 **Было.** Оружие и ближний бой игрока проверяли попадание по скелету.
 
-**Стало.** В выбор цели также входят живые NPC с заданным §maxHealth§. Ближний удар выбирает одну ближайшую цель в радиусе и учитывает препятствия. Выстрел сравнивает дистанции до целей и до геометрии уровня.
+**Стало.** В выбор цели также входят живые NPC с заданным `maxHealth`. Ближний удар выбирает одну ближайшую цель в радиусе и учитывает препятствия. Выстрел сравнивает дистанции до целей и до геометрии уровня.
 
-**Добавить код для ближнего боя.** Открой список актёров в §NpcSystem§ и замени §ApplyPlayerAttack()§ в §GameplayWorld§. В §NpcTalkTarget§ замени §GetHitDistance()§, чтобы NPC при 0 HP перестал быть целью для разговора. [NpcSystem.cs](Actors/NPC/NpcSystem.cs) · [GameplayWorld.cs](Gameplay/World/GameplayWorld.cs) · [NpcDialogue.cs](Actors/NPC/NpcDialogue.cs)
+**Добавить код для ближнего боя.** Открой список актёров в `NpcSystem` и замени `ApplyPlayerAttack()` в `GameplayWorld`. В `NpcTalkTarget` замени `GetHitDistance()`, чтобы NPC при 0 HP перестал быть целью для разговора. [NpcSystem.cs](../Actors/NPC/NpcSystem.cs) · [GameplayWorld.cs](../Gameplay/World/GameplayWorld.cs) · [NpcDialogue.cs](../Actors/NPC/NpcDialogue.cs)
 
 ~~~csharp
 // В NpcSystem
@@ -453,7 +453,7 @@ private void ApplyPlayerAttack()
 }
 ~~~
 
-**Добавить код для выстрела.** В §WeaponRaycast.cs§ добавь §using _3DLight.Npcs;§, обнови запись §WeaponHit§ и замени §Cast()§. [WeaponRaycast.cs](Gameplay/WeaponRaycast.cs)
+**Добавить код для выстрела.** В `WeaponRaycast.cs` добавь `using _3DLight.Npcs;`, обнови запись `WeaponHit` и замени `Cast()`. [WeaponRaycast.cs](../Gameplay/WeaponRaycast.cs)
 
 ~~~csharp
 internal readonly record struct WeaponHit(Vector3 Position, bool HitTarget, NpcController? Npc = null);
@@ -495,7 +495,7 @@ public static WeaponHit Cast(Level level, Vector3 origin, Vector3 direction,
 }
 ~~~
 
-В §PlayerWeaponSystem.cs§ добавь §using _3DLight.Npcs;§ и замени методы от §Update()§ до §TraceShot()§ включительно. Урон наносится цели, в которую попал луч из дула. [PlayerWeaponSystem.cs](Gameplay/PlayerWeaponSystem.cs)
+В `PlayerWeaponSystem.cs` добавь `using _3DLight.Npcs;` и замени методы от `Update()` до `TraceShot()` включительно. Урон наносится цели, в которую попал луч из дула. [PlayerWeaponSystem.cs](../Gameplay/PlayerWeaponSystem.cs)
 
 ~~~csharp
 public void Update(float seconds, ItemInteraction inventory, FirstPersonCamera camera,
@@ -552,7 +552,7 @@ private static (Vector3 Origin, WeaponHit Hit) TraceShot(
 }
 ~~~
 
-В §GameplayWorld.UpdateSimulation()§ передай список NPC в существующий вызов. [GameplayWorld.cs](Gameplay/World/GameplayWorld.cs)
+В `GameplayWorld.UpdateSimulation()` передай список NPC в существующий вызов. [GameplayWorld.cs](../Gameplay/World/GameplayWorld.cs)
 
 ~~~csharp
 Weapons.Update(seconds, Items, Camera, Level, Player, Skeleton, Npcs.Actors,
@@ -568,7 +568,7 @@ Weapons.Update(seconds, Items, Camera, Level, Player, Skeleton, Npcs.Actors,
 dotnet run --project .\3DLight.csproj
 ~~~
 
-1. В логе сборки найди `6 clips` рядом с `npc_monster_psx`. На заправке спавн находится на асфальте в точке `X=5, Z=30`.
+1. В логе сборки найди `6 clips` рядом с `npc_monster_psx`. На заправке монстр появляется в позиции маркера `MegaMosterSpawn`.
 2. Проверь ожидание, бег до дистанции 4 и переход на шаг. При выпаде `PLAYER HP` уменьшается на 10, если игрок остаётся в радиусе и между персонажами свободная линия.
 3. Нанеси MonsterPSX четыре ближних удара по 25. В новом раунде проверь попадание из оружия на открытой линии и блокировку выстрела стеной. Урон выстрела берётся из настроек оружия.
 4. При 0 HP монстр один раз проигрывает первую треть `WallSlam_Recover` до начала подъёма и сохраняет позу падения. При сбросе раунда он возвращается на спавн со 100 HP.
