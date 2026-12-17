@@ -67,5 +67,16 @@ public sealed class SceneLighting
         parameters["AmbientColor"]?.SetValue(AmbientColor);
         parameters["SunDirection"]?.SetValue(sunDirection);
         parameters["SunColor"]?.SetValue(SunColor);
+        parameters["SunIntensity"]?.SetValue(MathF.Max(0f, SunIntensity));
+        parameters["PointLightPosition"]?.SetValue(PointPosition);
+        parameters["PointLightColor"]?.SetValue(PointColor);
+        parameters["PointLightIntensity"]?.SetValue(MathF.Max(0f, PointIntensity));
+        parameters["PointLightRange"]?.SetValue(MathF.Max(0.001f, PointRange));
+        parameters["FlashlightPosition"]?.SetValue(FlashlightPosition);
+        parameters["FlashlightDirection"]?.SetValue(FlashlightDirection);
+        parameters["FlashlightColor"]?.SetValue(new Vector3(1f, 0.96f, 0.85f));
+        parameters["FlashlightRange"]?.SetValue(15f);
+        parameters["FlashlightConeAngle"]?.SetValue(0.8944f);
+        parameters["FlashlightIntensity"]?.SetValue(FlashlightEnabled ? 2f : 0f);
     }
 }

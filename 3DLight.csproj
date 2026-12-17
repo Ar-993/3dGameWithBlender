@@ -5,6 +5,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <MonoGamePlatform>DesktopGL</MonoGamePlatform>
+    <!-- Only build the explicit Content/Content.mgcb, excluding nested guide and tool projects. -->
+    <EnableMGCBItems>false</EnableMGCBItems>
     <AssemblyName>3DLight</AssemblyName>
     <!-- Не даём Windows масштабировать окно 1280x720 до размера монитора. -->
     <ApplicationManifest>app.manifest</ApplicationManifest>
