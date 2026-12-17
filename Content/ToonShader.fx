@@ -22,6 +22,31 @@ float PointLightIntensity;
 // Радиус точечного света: на его границе затухание становится нулевым.
 float PointLightRange;
 
+float4 Lamps[25]; // xyz = world position, w = active
+float3 LampColor;
+float LampIntensity;
+float LampInvRangeSq;
+float2 LampConeCos; // outer, inner
+float IsLamp;
+
+float CeilingLight(float3 position, float3 normal)
+{
+    float total = 0;
+    [unroll]
+    for (int i = 0; i < 25; ++i)
+    {
+        float3 delta = Lamps[i].xyz - position;
+        float d2 = dot(delta, delta);
+        float falloff = saturate(Lamps[i].w - d2 * LampInvRangeSq);
+        float3 toLamp = delta * rsqrt(max(d2, 0.0001));
+        // dot(-toLamp, float3(0, -1, 0)) = toLamp.y
+        float cone = smoothstep(LampConeCos.x, LampConeCos.y, toLamp.y);
+        float diffuse = saturate(dot(normal, toLamp));
+        total += diffuse * falloff * falloff * cone;
+    }
+    return total;
+}
+
 // Мировое положение фонарика.
 float3 FlashlightPosition;
 // Направление, в котором светит фонарик.
@@ -133,6 +158,9 @@ float4 MainPS(VertexShaderOutput input) : COLOR
     float3 sceneLight = saturate(AmbientColor + sunLight + pointLight);
     // Умножить материал на свет. Фонарик добавляется после saturate, чтобы его прибавка сохранялась на уже освещённой поверхности.
     float3 litColor = texColor.rgb * (sceneLight + flashlightLight);
+    float irradiance = CeilingLight(input.WorldPosition, N);
+    litColor += texColor.rgb * LampColor * (LampIntensity * irradiance);
+    litColor = lerp(litColor, LampColor * (1.05 + 0.22 * texColor.g), IsLamp);
     // При LightingEnabled = 0 взять исходный материал, при 1 — освещённый; промежуточные значения смешивают оба.
     float3 finalColor = lerp(texColor.rgb, litColor, LightingEnabled);
     // Итоговая прозрачность: альфа текстуры умножается на непрозрачность материала и ограничивается 0..1.

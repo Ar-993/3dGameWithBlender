@@ -37,22 +37,35 @@ public sealed class SceneLighting
     public float PointIntensity { get; set; } = 1.45f;
     public float PointRange { get; set; } = 5.5f;
 
+    private readonly Vector4[] lamps = new Vector4[25];
+    public Vector3 LampColor { get; set; } = new(0.45f, 0.82f, 1f);
+    public float LampRange { get; set; } = 12.5f;
+    public float LampIntensity { get; set; } = 2.6f;
+    // Half angles measured from world down, in degrees.
+    public float LampInnerAngle { get; set; } = 13f;
+    public float LampOuterAngle { get; set; } = 24f;
+
+    public void SetLampCenters(ReadOnlySpan<Vector3> centers)
+    {
+        int count = Math.Min(centers.Length, lamps.Length);
+        for (int i = 0; i < count; i++)
+            lamps[i] = new Vector4(centers[i], 1f);
+        lamps.AsSpan(count).Clear();
+    }
+
     internal void Apply(EffectParameterCollection parameters)
     {
         parameters["LightingEnabled"]?.SetValue(Enabled ? 1f : 0f);
+        parameters["Lamps"]?.SetValue(lamps);
+        parameters["LampColor"]?.SetValue(LampColor);
+        parameters["LampIntensity"]?.SetValue(LampIntensity);
+        float outer = Math.Clamp(LampOuterAngle, 1f, 89f);
+        float inner = Math.Clamp(LampInnerAngle, 0f, outer - 0.5f);
+        parameters["LampConeCos"]?.SetValue(new Vector2(
+            MathF.Cos(MathHelper.ToRadians(outer)), MathF.Cos(MathHelper.ToRadians(inner))));
+        parameters["LampInvRangeSq"]?.SetValue(1f / MathF.Max(0.001f, LampRange * LampRange));
         parameters["AmbientColor"]?.SetValue(AmbientColor);
         parameters["SunDirection"]?.SetValue(sunDirection);
         parameters["SunColor"]?.SetValue(SunColor);
-        parameters["SunIntensity"]?.SetValue(MathF.Max(0f, SunIntensity));
-        parameters["PointLightPosition"]?.SetValue(PointPosition);
-        parameters["PointLightColor"]?.SetValue(PointColor);
-        parameters["PointLightIntensity"]?.SetValue(MathF.Max(0f, PointIntensity));
-        parameters["PointLightRange"]?.SetValue(MathF.Max(0.001f, PointRange));
-        parameters["FlashlightPosition"]?.SetValue(FlashlightPosition);
-        parameters["FlashlightDirection"]?.SetValue(FlashlightDirection);
-        parameters["FlashlightColor"]?.SetValue(new Vector3(1f, 0.96f, 0.85f));
-        parameters["FlashlightRange"]?.SetValue(15f);
-        parameters["FlashlightConeAngle"]?.SetValue(0.8944f);
-        parameters["FlashlightIntensity"]?.SetValue(FlashlightEnabled ? 2f : 0f);
     }
 }

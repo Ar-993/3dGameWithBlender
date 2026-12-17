@@ -5,6 +5,7 @@ using Gum;
 using Gum.DataTypes;
 using Gum.Forms;
 using Gum.Forms.Controls;
+using _3DLight.Gameplay.World;
 using Gum.Wireframe;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
@@ -19,7 +20,7 @@ namespace _3DLight.Scenes
         private readonly Game game;
         private readonly SceneManager scenes;
         private readonly Level level = new();
-        private readonly SceneLighting lighting = new();
+        private readonly SceneLighting lighting = new WorldLighting(LevelSession.ModelName).Lighting;
         private readonly GumService gum = GumService.Default;
 
         private readonly Vector3 cameraPosition = new(-3f, 4.6f, 17f);
@@ -58,7 +59,7 @@ namespace _3DLight.Scenes
                 cameraTarget,
                 Vector3.Up);
 
-            lighting.Fog.Enabled = true;
+            WorldLighting.ConfigureBloom(sceneRenderer.PostProcessing);
             lighting.PointPosition = cameraPosition;
 
         }

@@ -33,7 +33,7 @@ public sealed class SceneRenderQueue
 
     internal void Add(VertexBuffer vertices, IndexBuffer indices, Effect effect,
         Texture2D texture, Matrix world, Matrix[] bones, BoundingBox localBounds,
-        bool skinned, bool transparent, float opacity, float alphaCutoff)
+        bool skinned, bool transparent, float opacity, float alphaCutoff, bool isLamp = false)
     {
         if (vertices.GraphicsDevice != graphicsDevice)
             throw new ArgumentException("Модель и очередь должны использовать одно GraphicsDevice.");
@@ -52,6 +52,7 @@ public sealed class SceneRenderQueue
         mesh.Transparent = transparent;
         mesh.Opacity = opacity;
         mesh.AlphaCutoff = alphaCutoff;
+        mesh.IsLamp = isLamp;
         mesh.SubmissionIndex = Count;
 
         // У каждого экземпляра своя копия позы, даже если модель у них общая.
@@ -233,6 +234,7 @@ public sealed class SceneRenderQueue
         if (mesh.Transparent)
             alpha = mesh.Opacity;
         parameters["Alpha"]?.SetValue(alpha);
+        parameters["IsLamp"]?.SetValue(mesh.IsLamp ? 1f : 0f);
         parameters["UseTexture"]?.SetValue(1f);
         lighting.Apply(parameters);
         lighting.Fog.Apply(parameters);
@@ -265,6 +267,7 @@ public sealed class SceneRenderQueue
         public bool Transparent;
         public float Opacity;
         public float AlphaCutoff;
+        public bool IsLamp;
         public float ViewDepth;
         public int SubmissionIndex;
     }

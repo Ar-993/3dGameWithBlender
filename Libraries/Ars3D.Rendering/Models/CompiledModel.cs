@@ -253,7 +253,8 @@ public sealed class CompiledModel : IDisposable
             renderQueue.Add(mesh.VertexBuffer, mesh.IndexBuffer, mesh.Effect, mesh.Texture,
                 meshWorld, mesh.BoneTransforms, bounds, skinned,
                 transparent, mesh.Source.MaterialOpacity,
-                VegetationMaterials.UseAlphaCutOut(mesh.Source) ? 0.5f : 0f);
+                VegetationMaterials.UseAlphaCutOut(mesh.Source) ? 0.5f : 0f,
+                mesh.Source.MaterialName == "Light");
         }
     }
 
@@ -455,6 +456,7 @@ public sealed class CompiledModel : IDisposable
                 ? 0.5f
                 : 0f);
         parameters["Bones"]?.SetValue(runtimeMesh.BoneTransforms);
+        parameters["IsLamp"]?.SetValue(runtimeMesh.Source.MaterialName == "Light" ? 1f : 0f);
         lighting.Apply(parameters);
         lighting.Fog.Apply(parameters);
     }

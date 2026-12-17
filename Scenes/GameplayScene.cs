@@ -35,6 +35,7 @@ internal sealed class GameplayScene : IGameScene
         renderer.PostProcessing.Exposure = 1f;
         renderer.PostProcessing.Saturation = 1f;
         renderer.PostProcessing.VignetteStrength = 0f;
+        Gameplay.World.WorldLighting.ConfigureBloom(renderer.PostProcessing);
     }
 
     public void Enter()

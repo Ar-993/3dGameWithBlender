@@ -24,6 +24,7 @@ public sealed class Level : IDisposable
     private const string DefaultTexturePath = "Assets/level.fbm/palette_0";
 
     private readonly LevelVisuals visuals = new();
+    private Vector3[] lampCenters = [];
     private readonly CharacterMover mover;
     private readonly LevelDebugRenderer debugRenderer;
     private LevelItemWorld? itemWorld;
@@ -81,6 +82,10 @@ public sealed class Level : IDisposable
             replacementDecals = LevelDecals.Load(graphicsDevice, toonEffect, modelName,
                 replacement.Data, replacement.Hierarchy);
             InitializeGeometry(replacement.Data, replacement.Hierarchy, doors);
+            lampCenters = Geometry.Platforms
+                .Where(p => replacement.Data.Meshes[p.Id].MaterialName == "Light")
+                .Select(p => (p.Bounds.Min + p.Bounds.Max) * 0.5f)
+                .ToArray();
         }
         catch
         {
@@ -175,6 +180,7 @@ public sealed class Level : IDisposable
     public void Draw(Matrix view, Matrix projection, SceneLighting lighting, SceneRenderQueue? renderQueue = null)
     {
         Matrix[]? doorTransforms = Geometry.Doors?.LocalTransforms;
+        lighting.SetLampCenters(lampCenters);
         visuals.Draw(doorTransforms, view, projection, lighting, renderQueue);
     }
 

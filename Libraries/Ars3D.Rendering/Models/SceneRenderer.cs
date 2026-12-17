@@ -21,7 +21,8 @@ public sealed class SceneRenderer : IDisposable
     };
     private RenderTarget2D depthTarget = null!;
     private RenderTarget2D sceneTarget = null!;
-    private RenderTarget2D postTarget = null!;
+    private RenderTarget2D bloom = null!;
+    private RenderTarget2D scratch = null!;
     private int requestedSamples = -1;
     private bool disposed;
 
@@ -92,20 +93,41 @@ public sealed class SceneRenderer : IDisposable
 
             // Never sample the target currently being written. Further image effects
             // can alternate sceneTarget and postTarget before the final presentation.
-            graphicsDevice.Textures[0] = null;
-            graphicsDevice.SetRenderTarget(postTarget);
-            PostProcessing.Apply(postEffect, (float)postTarget.Width / postTarget.Height);
-            DrawFullscreen(sceneTarget, postEffect, BlendState.Opaque, SamplerState.LinearClamp);
+            PostProcessing.Apply(postEffect, (float)sceneTarget.Width / sceneTarget.Height);
+            bool enabled = float.IsFinite(PostProcessing.BloomIntensity) && PostProcessing.BloomIntensity > 0;
+            if (enabled)
+            {
+                postEffect.CurrentTechnique = postEffect.Techniques["BloomExtract"];
+                DrawBloomPass(sceneTarget, bloom);
+
+                postEffect.CurrentTechnique = postEffect.Techniques["BloomBlur"];
+                var step = postEffect.Parameters["BlurStep"];
+                step.SetValue(new Vector2(1f / bloom.Width, 0));
+                DrawBloomPass(bloom, scratch);
+                step.SetValue(new Vector2(0, 1f / bloom.Height));
+                DrawBloomPass(scratch, bloom);
+            }
 
             graphicsDevice.Textures[0] = null;
             graphicsDevice.SetRenderTarget(null);
-            DrawFullscreen(postTarget, null, BlendState.Opaque, SamplerState.LinearClamp);
+            postEffect.CurrentTechnique = postEffect.Techniques["PostProcessTechnique"];
+            postEffect.Parameters["BloomTexture"].SetValue(enabled ? bloom : sceneTarget);
+            DrawFullscreen(sceneTarget, postEffect, BlendState.Opaque, SamplerState.LinearClamp);
         }
         finally
         {
             graphicsDevice.Textures[0] = null;
+            graphicsDevice.Textures[1] = null;
             graphicsDevice.SetRenderTarget(null);
         }
+    }
+
+    private void DrawBloomPass(Texture2D source, RenderTarget2D destination)
+    {
+        graphicsDevice.Textures[0] = null;
+        graphicsDevice.Textures[1] = null;
+        graphicsDevice.SetRenderTarget(destination);
+        DrawFullscreen(source, postEffect, BlendState.Opaque, SamplerState.LinearClamp);
     }
 
     private void DrawFullscreen(Texture2D source, Effect? effect, BlendState blend,
@@ -133,7 +155,8 @@ public sealed class SceneRenderer : IDisposable
 
         RenderTarget2D? newDepth = null;
         RenderTarget2D? newScene = null;
-        RenderTarget2D? newPost = null;
+        RenderTarget2D? newBloom = null;
+        RenderTarget2D? newScratch = null;
         try
         {
             // Packed distances must not be averaged by MSAA resolves or linear filtering.
@@ -141,12 +164,16 @@ public sealed class SceneRenderer : IDisposable
                 SurfaceFormat.Color, DepthFormat.Depth24);
             newScene = new RenderTarget2D(graphicsDevice, width, height, false,
                 SurfaceFormat.Color, DepthFormat.Depth24, samples, RenderTargetUsage.DiscardContents);
-            newPost = new RenderTarget2D(graphicsDevice, width, height, false,
+            int w = Math.Max(1, width / 4);
+            int h = Math.Max(1, height / 4);
+            newBloom = new RenderTarget2D(graphicsDevice, w, h, false, SurfaceFormat.Color, DepthFormat.None);
+            newScratch = new RenderTarget2D(graphicsDevice, w, h, false,
                 SurfaceFormat.Color, DepthFormat.None);
         }
         catch
         {
-            newPost?.Dispose();
+            newBloom?.Dispose();
+            newScratch?.Dispose();
             newScene?.Dispose();
             newDepth?.Dispose();
             throw;
@@ -155,10 +182,12 @@ public sealed class SceneRenderer : IDisposable
         graphicsDevice.Textures[0] = null;
         depthTarget?.Dispose();
         sceneTarget?.Dispose();
-        postTarget?.Dispose();
+        bloom?.Dispose();
+        scratch?.Dispose();
         depthTarget = newDepth;
         sceneTarget = newScene;
-        postTarget = newPost;
+        bloom = newBloom;
+        scratch = newScratch;
         requestedSamples = samples;
     }
 
@@ -170,7 +199,8 @@ public sealed class SceneRenderer : IDisposable
         Queue.Clear();
         depthTarget.Dispose();
         sceneTarget.Dispose();
-        postTarget.Dispose();
+        bloom.Dispose();
+        scratch.Dispose();
         spriteBatch.Dispose();
         fogBlend.Dispose();
     }

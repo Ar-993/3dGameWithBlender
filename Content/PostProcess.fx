@@ -1,47 +1,130 @@
-// Подставить определения версии шейдеров и имени семантики позиции из общего файла.
 #include "ShaderPlatform.fxh"
 
-// Множитель яркости RGB: 1 сохраняет её, 0.5 уменьшает значения вдвое, 2 увеличивает вдвое. Это множитель, а не экспозиция в EV.
+// Настройки постобработки
 float Exposure = 1.0;
-// Насыщенность: 0 выбирает серый, 1 сохраняет цвет, больше 1 усиливает отличие каналов от серого.
 float Saturation = 1.0;
-// Сила затемнения краёв: 0 отключает виньетку, 1 даёт максимальное затемнение.
 float VignetteStrength = 0.0;
-// Отношение ширины цели к высоте. C# передаёт, например, 1920/1080 = 1.7778.
 float VignetteAspectRatio = 1.0;
 
-// Прочитать готовый цвет сцены из первого слота. SpriteBatch помещает туда источник sceneTarget.
+// Исходное изображение сцены
 sampler2D SceneSampler : register(s0);
 
-// Получить данные полноэкранного прямоугольника. uv — координаты на кадре; vertexColor сейчас не используется. Вернуть итоговый RGBA.
-float4 PostProcessPS(float4 vertexColor : COLOR0, float2 uv : TEXCOORD0) : COLOR0
-{
-    // Прочитать пиксель исходного изображения с настроенной в C# фильтрацией LinearClamp.
-    float4 source = tex2D(SceneSampler, uv);
-    // Изменить яркость каждого RGB-канала одинаковым множителем; альфа пока остаётся в source.a.
-    float3 color = source.rgb * Exposure;
-    // Вычислить взвешенную оценку яркости: R*0.2126 + G*0.7152 + B*0.0722.
-    float luminance = dot(color, float3(0.2126, 0.7152, 0.0722));
-    // Смешать серый цвет той же оценочной яркости с цветным. lerp не ограничивает третий аргумент диапазоном 0..1.
-    color = lerp(float3(luminance, luminance, luminance), color, Saturation);
+// Настройки Bloom
+float BloomThreshold;
+float BloomIntensity;
+float2 BlurStep;
 
-    // Перенести начало UV в центр изображения и учесть пропорции кадра умножением X на aspect ratio.
-    float2 centered = (uv - 0.5) * float2(VignetteAspectRatio, 1.0);
-    // По квадрату расстояния до центра плавно получить 0 в центральной области и 1 ближе к дальним краям.
-    float edge = smoothstep(0.15, 0.75, dot(centered, centered));
-    // Умножить RGB на затемняющий коэффициент; saturate ограничивает силу виньетки диапазоном 0..1.
+// Текстура размытого свечения
+texture BloomTexture;
+
+sampler2D BloomSampler : register(s1) = sampler_state
+{
+    Texture = <BloomTexture>;
+    MinFilter = Linear;
+    MagFilter = Linear;
+    AddressU = Clamp;
+    AddressV = Clamp;
+};
+
+// ШАГ 1. Выделяем яркие пиксели
+float4 ExtractPS(float2 uv : TEXCOORD0) : COLOR0
+{
+    float3 rgb = tex2D(SceneSampler, uv).rgb;
+
+    float peak = max(rgb.r, max(rgb.g, rgb.b));
+
+    float mask = smoothstep(
+        BloomThreshold - 0.1,
+        BloomThreshold + 0.1,
+        peak
+    );
+
+    return float4(rgb * mask, 1);
+}
+
+// ШАГ 2. Размываем яркие пиксели
+float4 BlurPS(float2 uv : TEXCOORD0) : COLOR0
+{
+    float3 sum = tex2D(SceneSampler, uv).rgb * 0.227027;
+
+    sum += (
+        tex2D(SceneSampler, uv + BlurStep * 1.384615).rgb
+        + tex2D(SceneSampler, uv - BlurStep * 1.384615).rgb
+    ) * 0.316216;
+
+    sum += (
+        tex2D(SceneSampler, uv + BlurStep * 3.230769).rgb
+        + tex2D(SceneSampler, uv - BlurStep * 3.230769).rgb
+    ) * 0.070270;
+
+    return float4(sum, 1);
+}
+
+// ШАГ 3. Собираем финальное изображение
+float4 PostProcessPS(
+    float4 vertexColor : COLOR0,
+    float2 uv : TEXCOORD0
+) : COLOR0
+{
+    float4 source = tex2D(SceneSampler, uv);
+
+    // Получаем свечение
+    float3 glow = tex2D(BloomSampler, uv).rgb * BloomIntensity;
+
+    // Добавляем Bloom к сцене
+    float3 color = (source.rgb + glow) * Exposure;
+
+    // Рассчитываем яркость
+    float luminance = dot(
+        color,
+        float3(0.2126, 0.7152, 0.0722)
+    );
+
+    // Насыщенность
+    color = lerp(
+        float3(luminance, luminance, luminance),
+        color,
+        Saturation
+    );
+
+    // Виньетка
+    float2 centered = (uv - 0.5)
+        * float2(VignetteAspectRatio, 1.0);
+
+    float edge = smoothstep(
+        0.15,
+        0.75,
+        dot(centered, centered)
+    );
+
     color *= 1.0 - saturate(VignetteStrength) * edge;
-    // Собрать обработанные RGB и исходную альфу: прозрачность здесь сохраняется.
+
     return float4(color, source.a);
 }
 
-// Именованная группа проходов обработки изображения.
+// Финальная постобработка
 technique PostProcessTechnique
 {
-    // Единственный проход постобработки этого эффекта.
     pass PostProcess
     {
-        // Использовать наш pixel shader и встроенную обработку вершин SpriteBatch.
         PixelShader = compile PS_SHADERMODEL PostProcessPS();
     }
 };
+
+// Выделение ярких областей
+technique BloomExtract
+{
+    pass P0
+    {
+        PixelShader = compile PS_SHADERMODEL ExtractPS();
+    }
+}
+
+// Размытие
+technique BloomBlur
+{
+    pass P0
+    {
+        PixelShader = compile PS_SHADERMODEL BlurPS();
+    }
+}
