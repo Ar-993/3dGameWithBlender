@@ -11,6 +11,9 @@ public sealed class SceneRenderer : IDisposable
     private readonly Effect depthEffect;
     private readonly Effect fogEffect;
     private readonly Effect postEffect;
+    private readonly SnowRenderer snow; // Отдельный проход для осадков
+    public SnowSettings Snow => snow.Settings; // Через это свойство сцена управляет снегом
+    public void UpdateSnow(double seconds) => snow.Update(seconds); // Передаём секунды симуляции
     private readonly SpriteBatch spriteBatch;
     private readonly BlendState fogBlend = new()
     {
@@ -36,6 +39,7 @@ public sealed class SceneRenderer : IDisposable
         depthEffect = content.Load<Effect>("DepthShader");
         fogEffect = content.Load<Effect>("FogShader");
         postEffect = content.Load<Effect>("PostProcess");
+        snow = new SnowRenderer(content.Load<Effect>("SnowShader")); // Ресурс из шага 3, без расширения
         Queue = new SceneRenderQueue(graphicsDevice);
         spriteBatch = new SpriteBatch(graphicsDevice);
         try
@@ -89,6 +93,7 @@ public sealed class SceneRenderer : IDisposable
                     SamplerState.PointClamp);
             }
 
+            snow.Draw(view, projection, lighting); // Пишем в sceneTarget, пока есть глубина непрозрачных объектов
             Queue.DrawTransparent(view, projection, lighting);
 
             // Never sample the target currently being written. Further image effects

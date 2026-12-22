@@ -25,6 +25,9 @@ public sealed class Level : IDisposable
 
     private readonly LevelVisuals visuals = new();
     private Vector3[] lampCenters = [];
+    private readonly Vector4[] snowMin = new Vector4[8]; // Запоминаем минимумы для восьми зон уровня
+    private readonly Vector4[] snowMax = new Vector4[8]; // Запоминаем максимумы в том же порядке
+
     private readonly CharacterMover mover;
     private readonly LevelDebugRenderer debugRenderer;
     private LevelItemWorld? itemWorld;
@@ -94,7 +97,25 @@ public sealed class Level : IDisposable
             throw;
         }
 
-        visuals.Replace(replacement, replacementDecals);
+        visuals.Replace(replacement, replacementDecals); // Модель должна быть активна до поиска маркеров
+
+        Array.Clear(snowMin); // Сбрасываем активность старых зон при перезагрузке
+        Array.Clear(snowMax); // Очищаем прежние границы
+        for (int i = 0; i < snowMin.Length; i++) // Проверяем восемь возможных пар
+        { // Начинаем проверку одной коробки
+            string prefix = $"NoSnow_{i + 1}_"; // Индекс 0 в C# соответствует номеру 1 в Blender
+            bool hasA = TryGetMarkerPosition(prefix + "A", out Vector3 a); // Получаем первый угол в мире игры
+            bool hasB = TryGetMarkerPosition(prefix + "B", out Vector3 b); // Получаем второй угол
+            if (!hasA && !hasB) continue; // Номер свободен, пропускаем его
+            Vector3 size = Vector3.Max(a, b) - Vector3.Min(a, b); // Измеряем ширину, высоту и глубину
+            if (!hasA || !hasB || size.X < 0.01f || size.Y < 0.01f || size.Z < 0.01f) // Неполная пара или плоская коробка
+            { // Ошибочная зона не должна останавливать загрузку
+                System.Diagnostics.Debug.WriteLine($"Проверь углы {prefix}A и {prefix}B"); // Предупреждение в окне вывода Debug
+                continue; // Оставляем W равным нулю
+            } // Переходим к обработке корректной пары
+            snowMin[i] = new Vector4(Vector3.Min(a, b), 1f); // Берём меньшее значение по каждой оси и включаем зону
+            snowMax[i] = new Vector4(Vector3.Max(a, b), 0f); // Берём большее значение по каждой оси
+        } // Все координаты готовы до первого кадра
     }
 
     private static GraphicsDevice GetGraphicsDevice(ContentManager content)
@@ -181,6 +202,8 @@ public sealed class Level : IDisposable
     {
         Matrix[]? doorTransforms = Geometry.Doors?.LocalTransforms;
         lighting.SetLampCenters(lampCenters);
+        snowMin.CopyTo(lighting.SnowZoneMin, 0); // Копируем минимумы и флаги без создания массива
+        snowMax.CopyTo(lighting.SnowZoneMax, 0); // Копируем соответствующие максимумы
         visuals.Draw(doorTransforms, view, projection, lighting, renderQueue);
     }
 

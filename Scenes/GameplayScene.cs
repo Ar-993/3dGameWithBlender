@@ -32,6 +32,9 @@ internal sealed class GameplayScene : IGameScene
         world = new GameplayWorld(game.GraphicsDevice, content, audio);
         world.LoadContent();
         renderer = new GameplayRenderer(game.GraphicsDevice, content);
+        renderer.Snow.Enabled = true; // Разрешаем снег в игровом мире
+        renderer.Snow.Count = 6000; // Число частиц на весь объём
+        renderer.Snow.AnimationFps = 20; // Двадцать шагов движения в секунду
         renderer.PostProcessing.Exposure = 1f;
         renderer.PostProcessing.Saturation = 1f;
         renderer.PostProcessing.VignetteStrength = 0f;
@@ -58,6 +61,7 @@ internal sealed class GameplayScene : IGameScene
         }
 
         world.Update((float)gameTime.ElapsedGameTime.TotalSeconds, frame);
+        renderer.UpdateSnow(gameTime.ElapsedGameTime.TotalSeconds); // На паузе ранний return выше остановит и снег
         DebugConsole.Update(gameTime, world.Player, world.Skeleton,
             hud.Fps, hud.WorkingSetMegabytes);
     }

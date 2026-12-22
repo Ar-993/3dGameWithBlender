@@ -177,6 +177,12 @@
 /processorParam:Version=3.8.5.0
 /build:Fonts/OldStandardText.spritefont
 
+#begin SnowShader.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/processorParam:DebugMode=Auto
+/build:SnowShader.fx
+
 #begin PostProcess.fx
 /importer:EffectImporter
 /processor:EffectProcessor

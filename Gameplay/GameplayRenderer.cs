@@ -13,6 +13,8 @@ internal sealed class GameplayRenderer : IDisposable
     private readonly GraphicsDevice graphicsDevice;
     private readonly ProjectileRenderer projectileRenderer;
     private readonly SceneRenderer sceneRenderer;
+    public SnowSettings Snow => sceneRenderer.Snow; // Открываем настройки снега игровой сцене
+    public void UpdateSnow(double seconds) => sceneRenderer.UpdateSnow(seconds); // Передаём время в SceneRenderer
 
     public PostProcessSettings PostProcessing => sceneRenderer.PostProcessing;
 

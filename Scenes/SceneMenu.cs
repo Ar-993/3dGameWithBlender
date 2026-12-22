@@ -52,6 +52,8 @@ namespace _3DLight.Scenes
 
             level.LoadContent(content, LevelSession.ModelName);
             sceneRenderer = new SceneRenderer(game.GraphicsDevice, content);
+            sceneRenderer.Snow.Enabled = true; // Включаем снег за кнопками
+            sceneRenderer.Snow.Count = 4500; // В меню используем более редкий снег
             menuFont = content.Load<SpriteFont>("Fonts/OldStandardMenu");
 
             view = Matrix.CreateLookAt(
@@ -127,6 +129,7 @@ namespace _3DLight.Scenes
         public void Update(GameTime gameTime)
         {
             gum.Update(gameTime);
+            sceneRenderer.UpdateSnow(gameTime.ElapsedGameTime.TotalSeconds); // Двигаем снег, даже когда камера неподвижна
         }
 
         public void Draw(GameTime gameTime)

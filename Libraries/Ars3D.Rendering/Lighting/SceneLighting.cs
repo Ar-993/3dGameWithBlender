@@ -10,6 +10,8 @@ public sealed class SceneLighting
 {
     private Vector3 sunDirection = Vector3.Normalize(
         new Vector3(-0.55f, -1f, -0.35f));
+    public Vector4[] SnowZoneMin { get; } = new Vector4[8]; // XYZ хранят нижние границы, W включает зону
+    public Vector4[] SnowZoneMax { get; } = new Vector4[8]; // XYZ хранят верхние границы, W оставляем нулём
 
     public bool FlashlightEnabled { get; set; }
     public Vector3 FlashlightPosition { get; set; }
