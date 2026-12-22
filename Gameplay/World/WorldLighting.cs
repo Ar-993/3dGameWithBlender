@@ -18,18 +18,25 @@ namespace _3DLight.Gameplay.World
         public WorldLighting(string levelName)
         {
             Lighting.Fog.Enabled = LevelSession.ModelName == "gas_station";
-            Lighting.Fog.Color = new Color(17, 24, 36);
-            Lighting.Fog.StartDistance = 7f;
-            Lighting.Fog.EndDistance = 28f;
+            Lighting.Fog.Color = new Color(21, 31, 48);
+            Lighting.Fog.StartDistance = 8f;
+            Lighting.Fog.EndDistance = 40f;
 
             // Cool moonlight leaves room for the flashlight and warm local lights.
-            Lighting.AmbientColor = new Vector3(0.055f, 0.075f, 0.115f);
+            Lighting.AmbientColor = new Vector3(0.07f, 0.095f, 0.15f);
             Lighting.SunColor = new Vector3(0.52f, 0.68f, 1f);
-            Lighting.SunIntensity = 0.16f;
+            Lighting.SunIntensity = 0.24f;
 
             // This light follows the player even when the flashlight is off.
             Lighting.PointIntensity = 0.32f;
             Lighting.PointRange = 3.2f;
+
+            // Wide soft pools of cold light under the canopy.
+            Lighting.LampColor = new Vector3(0.55f, 0.86f, 1f);
+            Lighting.LampIntensity = 4f;
+            Lighting.LampRange = 14f;
+            Lighting.LampInnerAngle = 18f;
+            Lighting.LampOuterAngle = 38f;
         }
 
         public void UpdateFlashlight(bool togglePressed, ItemInteraction items, FirstPersonCamera camera, bool playerIsDead)
@@ -46,8 +53,11 @@ namespace _3DLight.Gameplay.World
 
         public static void ConfigureBloom(PostProcessSettings settings)
         {
-            settings.BloomThreshold = 0.83f;
-            settings.BloomIntensity = 0.55f;
+            settings.BloomThreshold = 0.62f;
+            settings.BloomIntensity = 0.9f;
+            settings.Exposure = 1.08f;
+            settings.Saturation = 1.08f;
+            settings.VignetteStrength = 0.3f;
         }
 
 

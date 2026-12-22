@@ -14,6 +14,13 @@ float BloomThreshold;
 float BloomIntensity;
 float2 BlurStep;
 
+// Ширина ореола: больше значение, гуще "дымка" вокруг ламп
+static const float BloomSpread = 1.6;
+
+// Ночная цветокоррекция: холодные тени, тёплые света
+static const float3 ShadowTint = float3(0.90, 1.00, 1.12);
+static const float3 HighlightTint = float3(1.07, 1.00, 0.92);
+
 // Текстура размытого свечения
 texture BloomTexture;
 
@@ -48,13 +55,13 @@ float4 BlurPS(float2 uv : TEXCOORD0) : COLOR0
     float3 sum = tex2D(SceneSampler, uv).rgb * 0.227027;
 
     sum += (
-        tex2D(SceneSampler, uv + BlurStep * 1.384615).rgb
-        + tex2D(SceneSampler, uv - BlurStep * 1.384615).rgb
+        tex2D(SceneSampler, uv + BlurStep * BloomSpread * 1.384615).rgb
+        + tex2D(SceneSampler, uv - BlurStep * BloomSpread * 1.384615).rgb
     ) * 0.316216;
 
     sum += (
-        tex2D(SceneSampler, uv + BlurStep * 3.230769).rgb
-        + tex2D(SceneSampler, uv - BlurStep * 3.230769).rgb
+        tex2D(SceneSampler, uv + BlurStep * BloomSpread * 3.230769).rgb
+        + tex2D(SceneSampler, uv - BlurStep * BloomSpread * 3.230769).rgb
     ) * 0.070270;
 
     return float4(sum, 1);
@@ -87,6 +94,9 @@ float4 PostProcessPS(
         Saturation
     );
 
+    // Холодные тени и тёплые света
+    color *= lerp(ShadowTint, HighlightTint, smoothstep(0.05, 0.6, luminance));
+
     // Виньетка
     float2 centered = (uv - 0.5)
         * float2(VignetteAspectRatio, 1.0);
@@ -98,6 +108,10 @@ float4 PostProcessPS(
     );
 
     color *= 1.0 - saturate(VignetteStrength) * edge;
+
+    // Лёгкое зерно убирает полосы на тёмных градиентах тумана
+    float noise = frac(sin(dot(uv, float2(12.9898, 78.233))) * 43758.5453);
+    color += (noise - 0.5) * (2.0 / 255.0);
 
     return float4(color, source.a);
 }
