@@ -25,11 +25,10 @@ namespace Ars3D.Rendering.Weather
         ];
             for (int i = 0; i < PUFFS; i++)
             {
-                float u = (float)random.NextDouble();
-                float v = (float)random.NextDouble();
+                var seed = new Vector3(random.NextSingle(), random.NextSingle(), random.NextSingle()); // Одинаков для всех 6 вершин клуба
                 for (int j = 0; j < 6; j++)
                 {
-                    _vertices[i * 6 + j] = new VertexPositionTexture(new Microsoft.Xna.Framework.Vector3(corners[j], 0), new Vector2(u, v));
+                    _vertices[i * 6 + j] = new VertexPositionTexture(seed, corners[j]); // Порядок как в SmokeVS: POSITION0 = seed, TEXCOORD0 = corner
                 }
             }
         }

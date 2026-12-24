@@ -75,7 +75,8 @@ float4 SmokePS(SmokeVertex input) : COLOR0
 {
     float2 uv = input.Corner * 0.5 + 0.5; // Переводим угол квадрата в координаты текстуры
     float noise = Noise(uv * 10.0 + input.AlphaSeed.y); // Узоры на клубе
-    float alpha = input.AlphaSeed.x * noise; // Прозрачность зависит от узора
+    float circle = saturate(1.0 - length(input.Corner)); // 1 в центре, 0 на краю: без этого видны квадраты
+    float alpha = input.AlphaSeed.x * smoothstep(0.0, 0.5, circle) * (0.55 + 0.45 * noise); // Мягкий круг с узором
     return float4(SmokeColor, alpha);
 }
 
