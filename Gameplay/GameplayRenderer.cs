@@ -1,4 +1,5 @@
 using Ars3D.Rendering;
+using Ars3D.Rendering.Weather;
 using Camera;
 using Gameplay.World;
 using Microsoft.Xna.Framework;
@@ -17,6 +18,8 @@ internal sealed class GameplayRenderer : IDisposable
     public void UpdateSnow(double seconds) => sceneRenderer.UpdateSnow(seconds); // Передаём время в SceneRenderer
 
     public PostProcessSettings PostProcessing => sceneRenderer.PostProcessing;
+    public List<SmokeEmitter> Smoke => sceneRenderer.Smoke; // Источники дыма текущей сцены
+    public void UpdateSmoke(double seconds) => sceneRenderer.UpdateSmoke(seconds); // Время
 
     public GameplayRenderer(GraphicsDevice graphicsDevice, ContentManager content)
     {

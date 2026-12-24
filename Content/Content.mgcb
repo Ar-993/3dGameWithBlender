@@ -191,6 +191,14 @@
 /processorParam:Version=3.8.5.0
 /build:PostProcess.fx
 
+#begin SmokeShader.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/processorParam:DebugMode=Auto
+/processorParam:Defines=
+/processorParam:Version=3.8.5.0
+/build:SmokeShader.fx
+
 #begin ToonShader.fx
 /importer:EffectImporter
 /processor:EffectProcessor

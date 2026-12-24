@@ -1,4 +1,5 @@
-﻿using Microsoft.Xna.Framework;
+﻿using Ars3D.Rendering.Weather;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -11,6 +12,7 @@ public sealed class SceneRenderer : IDisposable
     private readonly Effect depthEffect;
     private readonly Effect fogEffect;
     private readonly Effect postEffect;
+    private readonly SmokeRenderer smoke; // Отдельный проход для дыма
     private readonly SnowRenderer snow; // Отдельный проход для осадков
     public SnowSettings Snow => snow.Settings; // Через это свойство сцена управляет снегом
     public void UpdateSnow(double seconds) => snow.Update(seconds); // Передаём секунды симуляции
@@ -31,7 +33,8 @@ public sealed class SceneRenderer : IDisposable
 
     public SceneRenderQueue Queue { get; }
     public PostProcessSettings PostProcessing { get; } = new();
-
+    public List<SmokeEmitter> Smoke => smoke.Emitters; // Через это свойство сцена управляет дымом>
+    public void UpdateSmoke(double seconds) => smoke.Update(seconds); // Передаём секунды симуляции
     public SceneRenderer(GraphicsDevice graphicsDevice, ContentManager content)
     {
         this.graphicsDevice = graphicsDevice;
@@ -39,6 +42,7 @@ public sealed class SceneRenderer : IDisposable
         depthEffect = content.Load<Effect>("DepthShader");
         fogEffect = content.Load<Effect>("FogShader");
         postEffect = content.Load<Effect>("PostProcess");
+        smoke = new SmokeRenderer(content.Load<Effect>("SmokeShader")); // Ресурс из шага 3, без расширения
         snow = new SnowRenderer(content.Load<Effect>("SnowShader")); // Ресурс из шага 3, без расширения
         Queue = new SceneRenderQueue(graphicsDevice);
         spriteBatch = new SpriteBatch(graphicsDevice);
@@ -94,6 +98,7 @@ public sealed class SceneRenderer : IDisposable
             }
 
             snow.Draw(view, projection, lighting); // Пишем в sceneTarget, пока есть глубина непрозрачных объектов
+            smoke.Draw(view, projection, lighting); // Пишем в sceneTarget, пока есть глубина непрозрачных объектов
             Queue.DrawTransparent(view, projection, lighting);
 
             // Never sample the target currently being written. Further image effects
