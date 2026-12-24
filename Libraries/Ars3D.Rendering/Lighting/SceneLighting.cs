@@ -39,33 +39,60 @@ public sealed class SceneLighting
     public float PointIntensity { get; set; } = 1.45f;
     public float PointRange { get; set; } = 5.5f;
 
-    private readonly Vector4[] lamps = new Vector4[25];
-    public Vector3 LampColor { get; set; } = new(0.45f, 0.82f, 1f);
-    public float LampRange { get; set; } = 12.5f;
-    public float LampIntensity { get; set; } = 2.6f;
-    // Half angles measured from world down, in degrees.
-    public float LampInnerAngle { get; set; } = 13f;
-    public float LampOuterAngle { get; set; } = 24f;
+    public const int MaxLamps = 25;
 
-    public void SetLampCenters(ReadOnlySpan<Vector3> centers)
+    // xyz = world position, w = current brightness 0..1 (0 turns the lamp off).
+    private readonly Vector4[] lamps = new Vector4[MaxLamps];
+    // rgb = color, a = intensity.
+    private readonly Vector4[] lampColors = new Vector4[MaxLamps];
+    // x = 1 / range^2, y = cos(outer angle), z = cos(inner angle), w = unused.
+    private readonly Vector4[] lampParams = new Vector4[MaxLamps];
+
+    public void SetLamps(ReadOnlySpan<SceneLamp> states)
     {
-        int count = Math.Min(centers.Length, lamps.Length);
+        int count = Math.Min(states.Length, MaxLamps);
         for (int i = 0; i < count; i++)
-            lamps[i] = new Vector4(centers[i], 1f);
-        lamps.AsSpan(count).Clear();
+        {
+            SceneLamp lamp = states[i];
+            Vector3 color = new(
+                MathF.Max(0f, lamp.Color.X),
+                MathF.Max(0f, lamp.Color.Y),
+                MathF.Max(0f, lamp.Color.Z));
+            float intensity = float.IsFinite(lamp.Intensity) ? MathF.Max(0f, lamp.Intensity) : 0f;
+            float range = float.IsFinite(lamp.Range) && lamp.Range > 0f ? lamp.Range : 1f;
+            float outer = float.IsFinite(lamp.OuterAngle)
+                ? Math.Clamp(lamp.OuterAngle, 1f, 89f)
+                : 24f;
+            float inner = float.IsFinite(lamp.InnerAngle)
+                ? Math.Clamp(lamp.InnerAngle, 0f, outer - 0.5f)
+                : MathF.Max(0f, outer - 10f);
+            float brightness = float.IsFinite(lamp.Brightness)
+                ? Math.Clamp(lamp.Brightness, 0f, 1f)
+                : 0f;
+
+            lamps[i] = new Vector4(lamp.Position, brightness);
+            lampColors[i] = new Vector4(color.X, color.Y, color.Z, intensity);
+            lampParams[i] = new Vector4(
+                1f / MathF.Max(0.001f, range * range),
+                MathF.Cos(MathHelper.ToRadians(outer)),
+                MathF.Cos(MathHelper.ToRadians(inner)),
+                0f);
+        }
+
+        for (int i = count; i < MaxLamps; i++)
+        {
+            lamps[i] = Vector4.Zero;
+            lampColors[i] = Vector4.Zero;
+            lampParams[i] = Vector4.Zero;
+        }
     }
 
     internal void Apply(EffectParameterCollection parameters)
     {
         parameters["LightingEnabled"]?.SetValue(Enabled ? 1f : 0f);
         parameters["Lamps"]?.SetValue(lamps);
-        parameters["LampColor"]?.SetValue(LampColor);
-        parameters["LampIntensity"]?.SetValue(LampIntensity);
-        float outer = Math.Clamp(LampOuterAngle, 1f, 89f);
-        float inner = Math.Clamp(LampInnerAngle, 0f, outer - 0.5f);
-        parameters["LampConeCos"]?.SetValue(new Vector2(
-            MathF.Cos(MathHelper.ToRadians(outer)), MathF.Cos(MathHelper.ToRadians(inner))));
-        parameters["LampInvRangeSq"]?.SetValue(1f / MathF.Max(0.001f, LampRange * LampRange));
+        parameters["LampColors"]?.SetValue(lampColors);
+        parameters["LampParams"]?.SetValue(lampParams);
         parameters["AmbientColor"]?.SetValue(AmbientColor);
         parameters["SunDirection"]?.SetValue(sunDirection);
         parameters["SunColor"]?.SetValue(SunColor);
@@ -82,3 +109,13 @@ public sealed class SceneLighting
         parameters["FlashlightIntensity"]?.SetValue(FlashlightEnabled ? 2f : 0f);
     }
 }
+
+/// <summary>One configured lamp: position, look and current brightness multiplier.</summary>
+public readonly record struct SceneLamp(
+    Vector3 Position,
+    Vector3 Color,
+    float Intensity,
+    float Range,
+    float InnerAngle,
+    float OuterAngle,
+    float Brightness);

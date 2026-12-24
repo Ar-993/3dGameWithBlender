@@ -13,6 +13,7 @@ internal sealed class FirstPersonCamera
     public float Pitch { get; private set; }
     public Vector3 Position { get; private set; }
     public Vector3 Forward { get; private set; } = Vector3.Forward;
+    public Vector3 Right { get; private set; } = Vector3.Right;
     public Matrix View { get; private set; } = Matrix.Identity;
     public Matrix Projection { get; private set; } = Matrix.Identity;
 
@@ -33,6 +34,7 @@ internal sealed class FirstPersonCamera
         float cosPitch = MathF.Cos(Pitch);
         Forward = new Vector3(-MathF.Sin(Yaw) * cosPitch,
             MathF.Sin(Pitch), -MathF.Cos(Yaw) * cosPitch);
+        Right = new Vector3(MathF.Cos(Yaw), 0f, -MathF.Sin(Yaw));
         View = Matrix.CreateLookAt(Position, Position + Forward, Vector3.Up);
         Projection = Matrix.CreatePerspectiveFieldOfView(
             MathHelper.ToRadians(70f), aspectRatio, 0.04f, 1000f);

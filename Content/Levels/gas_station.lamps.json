@@ -1,0 +1,206 @@
+[
+  {
+    "node": "Lamp.001",
+    "mode": "steady",
+    "color": [0.55, 0.86, 1.0],
+    "intensity": 4.0,
+    "range": 14.0,
+    "innerAngle": 18.0,
+    "outerAngle": 38.0
+  },
+  {
+    "node": "Lamp.003",
+    "mode": "steady",
+    "color": [0.55, 0.86, 1.0],
+    "intensity": 4.0,
+    "range": 14.0,
+    "innerAngle": 18.0,
+    "outerAngle": 38.0
+  },
+  {
+    "node": "Lamp.006",
+    "mode": "broken",
+    "color": [0.55, 0.86, 1.0],
+    "intensity": 4.0,
+    "range": 14.0,
+    "innerAngle": 18.0,
+    "outerAngle": 38.0,
+    "flicker": {
+      "onMinSeconds": 0.03,
+      "onMaxSeconds": 0.16,
+      "offMinSeconds": 2.0,
+      "offMaxSeconds": 7.0,
+      "minBrightness": 0.25,
+      "maxBrightness": 1.0
+    },
+    "sound": "lamp_spark",
+    "soundRange": 20.0,
+    "soundVolume": 1.0,
+    "soundMinInterval": 0.5
+  },
+  {
+    "node": "Lamp.008",
+    "mode": "steady",
+    "color": [0.55, 0.86, 1.0],
+    "intensity": 4.0,
+    "range": 14.0,
+    "innerAngle": 18.0,
+    "outerAngle": 38.0
+  },
+  {
+    "node": "Lamp.009",
+    "mode": "steady",
+    "color": [0.55, 0.86, 1.0],
+    "intensity": 4.0,
+    "range": 14.0,
+    "innerAngle": 18.0,
+    "outerAngle": 38.0
+  },
+  {
+    "node": "Lamp.010",
+    "mode": "steady",
+    "color": [0.55, 0.86, 1.0],
+    "intensity": 4.0,
+    "range": 14.0,
+    "innerAngle": 18.0,
+    "outerAngle": 38.0
+  },
+  {
+    "node": "Lamp.011",
+    "mode": "steady",
+    "color": [0.55, 0.86, 1.0],
+    "intensity": 4.0,
+    "range": 14.0,
+    "innerAngle": 18.0,
+    "outerAngle": 38.0
+  },
+  {
+    "node": "Lamp.012",
+    "mode": "steady",
+    "color": [0.55, 0.86, 1.0],
+    "intensity": 4.0,
+    "range": 14.0,
+    "innerAngle": 18.0,
+    "outerAngle": 38.0
+  },
+  {
+    "node": "Lamp.013",
+    "mode": "flicker",
+    "color": [0.55, 0.86, 1.0],
+    "intensity": 4.0,
+    "range": 14.0,
+    "innerAngle": 18.0,
+    "outerAngle": 38.0,
+    "flicker": {
+      "onMinSeconds": 0.06,
+      "onMaxSeconds": 1.2,
+      "offMinSeconds": 0.04,
+      "offMaxSeconds": 0.35,
+      "minBrightness": 0.35,
+      "maxBrightness": 1.0
+    },
+    "sound": "lamp_buzz",
+    "soundRange": 18.0,
+    "soundVolume": 0.8,
+    "soundMinInterval": 0.5
+  },
+  {
+    "node": "Lamp.014",
+    "mode": "steady",
+    "color": [0.55, 0.86, 1.0],
+    "intensity": 4.0,
+    "range": 14.0,
+    "innerAngle": 18.0,
+    "outerAngle": 38.0
+  },
+  {
+    "node": "Lamp.015",
+    "mode": "steady",
+    "color": [0.55, 0.86, 1.0],
+    "intensity": 4.0,
+    "range": 14.0,
+    "innerAngle": 18.0,
+    "outerAngle": 38.0
+  },
+  {
+    "node": "Lamp.016",
+    "mode": "steady",
+    "color": [0.55, 0.86, 1.0],
+    "intensity": 4.0,
+    "range": 14.0,
+    "innerAngle": 18.0,
+    "outerAngle": 38.0
+  },
+  {
+    "node": "Lamp.017",
+    "mode": "steady",
+    "color": [0.55, 0.86, 1.0],
+    "intensity": 4.0,
+    "range": 14.0,
+    "innerAngle": 18.0,
+    "outerAngle": 38.0
+  },
+  {
+    "node": "Lamp.018",
+    "mode": "steady",
+    "color": [0.55, 0.86, 1.0],
+    "intensity": 4.0,
+    "range": 14.0,
+    "innerAngle": 18.0,
+    "outerAngle": 38.0
+  },
+  {
+    "node": "Lamp.019",
+    "mode": "steady",
+    "color": [0.55, 0.86, 1.0],
+    "intensity": 4.0,
+    "range": 14.0,
+    "innerAngle": 18.0,
+    "outerAngle": 38.0
+  },
+  {
+    "node": "Lamp.020",
+    "mode": "steady",
+    "color": [0.55, 0.86, 1.0],
+    "intensity": 4.0,
+    "range": 14.0,
+    "innerAngle": 18.0,
+    "outerAngle": 38.0
+  },
+  {
+    "node": "Lamp.021",
+    "mode": "steady",
+    "color": [0.55, 0.86, 1.0],
+    "intensity": 4.0,
+    "range": 14.0,
+    "innerAngle": 18.0,
+    "outerAngle": 38.0
+  },
+  {
+    "node": "Lamp.022",
+    "mode": "steady",
+    "color": [0.55, 0.86, 1.0],
+    "intensity": 4.0,
+    "range": 14.0,
+    "innerAngle": 18.0,
+    "outerAngle": 38.0
+  },
+  {
+    "node": "Lamp.023",
+    "mode": "steady",
+    "color": [0.55, 0.86, 1.0],
+    "intensity": 4.0,
+    "range": 14.0,
+    "innerAngle": 18.0,
+    "outerAngle": 38.0
+  },
+  {
+    "node": "Lamp.024",
+    "mode": "steady",
+    "color": [0.55, 0.86, 1.0],
+    "intensity": 4.0,
+    "range": 14.0,
+    "innerAngle": 18.0,
+    "outerAngle": 38.0
+  }
+]

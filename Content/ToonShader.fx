@@ -22,27 +22,26 @@ float PointLightIntensity;
 // Радиус точечного света: на его границе затухание становится нулевым.
 float PointLightRange;
 
-float4 Lamps[25]; // xyz = world position, w = active
-float3 LampColor;
-float LampIntensity;
-float LampInvRangeSq;
-float2 LampConeCos; // outer, inner
+float4 Lamps[25]; // xyz = world position, w = current brightness 0..1
+float4 LampColors[25]; // rgb = color, a = intensity
+float4 LampParams[25]; // x = 1/range^2, y = cos(outer), z = cos(inner)
 float IsLamp;
 
-float CeilingLight(float3 position, float3 normal)
+float3 CeilingLight(float3 position, float3 normal)
 {
-    float total = 0;
+    float3 total = float3(0.0, 0.0, 0.0);
     [unroll]
     for (int i = 0; i < 25; ++i)
     {
         float3 delta = Lamps[i].xyz - position;
         float d2 = dot(delta, delta);
-        float falloff = saturate(Lamps[i].w - d2 * LampInvRangeSq);
+        float falloff = saturate(1.0 - d2 * LampParams[i].x);
         float3 toLamp = delta * rsqrt(max(d2, 0.0001));
         // dot(-toLamp, float3(0, -1, 0)) = toLamp.y
-        float cone = smoothstep(LampConeCos.x, LampConeCos.y, toLamp.y);
+        float cone = smoothstep(LampParams[i].y, LampParams[i].z, toLamp.y);
         float diffuse = saturate(dot(normal, toLamp));
-        total += diffuse * falloff * falloff * cone;
+        float strength = LampColors[i].a * Lamps[i].w;
+        total += LampColors[i].rgb * (diffuse * falloff * falloff * cone * strength);
     }
     return total;
 }
@@ -158,9 +157,29 @@ float4 MainPS(VertexShaderOutput input) : COLOR
     float3 sceneLight = saturate(AmbientColor + sunLight + pointLight);
     // Умножить материал на свет. Фонарик добавляется после saturate, чтобы его прибавка сохранялась на уже освещённой поверхности.
     float3 litColor = texColor.rgb * (sceneLight + flashlightLight);
-    float irradiance = CeilingLight(input.WorldPosition, N);
-    litColor += texColor.rgb * LampColor * (LampIntensity * irradiance);
-    litColor = lerp(litColor, LampColor * (1.05 + 0.22 * texColor.g), IsLamp);
+    litColor += texColor.rgb * CeilingLight(input.WorldPosition, N);
+    if (IsLamp > 0.5)
+    {
+        // Find the lamp mesh's own bulb: the nearest configured lamp position.
+        float bestDistance = 1e9;
+        float3 nearestColor = float3(0.0, 0.0, 0.0);
+        float nearestBrightness = 0.0;
+        [unroll]
+        for (int i = 0; i < 25; ++i)
+        {
+            float3 lampDelta = Lamps[i].xyz - input.WorldPosition;
+            float lampDistance = dot(lampDelta, lampDelta);
+            if (lampDistance < bestDistance)
+            {
+                bestDistance = lampDistance;
+                nearestColor = LampColors[i].rgb;
+                nearestBrightness = Lamps[i].w;
+            }
+        }
+        float3 offColor = texColor.rgb * 0.08;
+        float3 onColor = nearestColor * (1.05 + 0.22 * texColor.g);
+        litColor = lerp(offColor, onColor, saturate(nearestBrightness));
+    }
     // При LightingEnabled = 0 взять исходный материал, при 1 — освещённый; промежуточные значения смешивают оба.
     float3 finalColor = lerp(texColor.rgb, litColor, LightingEnabled);
     // Итоговая прозрачность: альфа текстуры умножается на непрозрачность материала и ограничивается 0..1.

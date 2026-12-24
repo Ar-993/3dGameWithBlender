@@ -12,6 +12,9 @@ public sealed class SceneRenderQueue
     private readonly GraphicsDevice graphicsDevice;
     private readonly List<QueuedMesh> meshPool = [];
     private readonly List<QueuedMesh> transparentMeshes = [];
+    private readonly Dictionary<Effect, EffectParameterCache> parameterCaches = [];
+    private readonly List<Effect> passEffects = [];
+    private Matrix[] staticBones = [];
 
     public int Count { get; private set; }
     public int OpaqueCount { get; private set; }
@@ -36,7 +39,7 @@ public sealed class SceneRenderQueue
         bool skinned, bool transparent, float opacity, float alphaCutoff, bool isLamp = false)
     {
         if (vertices.GraphicsDevice != graphicsDevice)
-            throw new ArgumentException("Модель и очередь должны использовать одно GraphicsDevice.");
+            throw new ArgumentException("Модель и очередь должны использовать один GraphicsDevice.");
 
         if (Count == meshPool.Count)
             meshPool.Add(new QueuedMesh());
@@ -55,10 +58,22 @@ public sealed class SceneRenderQueue
         mesh.IsLamp = isLamp;
         mesh.SubmissionIndex = Count;
 
-        // У каждого экземпляра своя копия позы, даже если модель у них общая.
-        if (mesh.Bones.Length != bones.Length)
-            mesh.Bones = new Matrix[bones.Length];
-        Array.Copy(bones, mesh.Bones, bones.Length);
+        if (skinned)
+        {
+            if (mesh.OwnedBones.Length != bones.Length)
+                mesh.OwnedBones = new Matrix[bones.Length];
+            Array.Copy(bones, mesh.OwnedBones, bones.Length);
+            mesh.Bones = mesh.OwnedBones;
+        }
+        else
+        {
+            if (staticBones.Length != bones.Length)
+            {
+                staticBones = new Matrix[bones.Length];
+                Array.Fill(staticBones, Matrix.Identity);
+            }
+            mesh.Bones = staticBones;
+        }
 
         Count++;
         if (!transparent)
@@ -100,13 +115,16 @@ public sealed class SceneRenderQueue
             if (geometryPass == GeometryPass.Transparent)
             {
                 PrepareTransparentMeshes(view, lighting, cameraPosition);
+                ApplySharedParameters(view, projection, cameraPosition, lighting,
+                    geometryPass, depthEffect, depthFar);
                 foreach (QueuedMesh mesh in transparentMeshes)
-                    DrawMesh(mesh, view, projection, cameraPosition, lighting, geometryPass);
+                    DrawMesh(mesh, geometryPass, depthEffect);
             }
             else
             {
-                DrawOpaqueMeshes(view, projection, cameraPosition, lighting,
+                ApplySharedParameters(view, projection, cameraPosition, lighting,
                     geometryPass, depthEffect, depthFar);
+                DrawOpaqueMeshes(cameraPosition, lighting, geometryPass, depthEffect);
             }
         }
         finally
@@ -132,8 +150,48 @@ public sealed class SceneRenderQueue
         graphicsDevice.RasterizerState = RasterizerState.CullNone;
     }
 
-    private void DrawOpaqueMeshes(Matrix view, Matrix projection, Vector3 cameraPosition,
+    // Общие параметры (камера, освещение, туман) выставляются один раз на эффект
+    // за проход, а не на каждый меш.
+    private void ApplySharedParameters(Matrix view, Matrix projection, Vector3 cameraPosition,
         SceneLighting lighting, GeometryPass geometryPass, Effect? depthEffect, float depthFar)
+    {
+        passEffects.Clear();
+
+        if (geometryPass == GeometryPass.Transparent)
+        {
+            foreach (QueuedMesh mesh in transparentMeshes)
+                AddPassEffect(mesh.Effect);
+        }
+        else if (geometryPass == GeometryPass.Depth)
+        {
+            if (depthEffect is not null && Count > 0)
+                passEffects.Add(depthEffect);
+        }
+        else
+        {
+            for (int index = 0; index < Count; index++)
+            {
+                QueuedMesh mesh = meshPool[index];
+                if (!mesh.Transparent)
+                    AddPassEffect(mesh.Effect);
+            }
+        }
+
+        foreach (Effect effect in passEffects)
+        {
+            GetParameterCache(effect).ApplyShared(
+                view, projection, cameraPosition, lighting, geometryPass, depthFar);
+        }
+    }
+
+    private void AddPassEffect(Effect effect)
+    {
+        if (!passEffects.Contains(effect))
+            passEffects.Add(effect);
+    }
+
+    private void DrawOpaqueMeshes(Vector3 cameraPosition, SceneLighting lighting,
+        GeometryPass geometryPass, Effect? depthEffect)
     {
         // И глубина, и непрозрачный цвет рисуют один и тот же набор мешей.
         for (int index = 0; index < Count; index++)
@@ -142,8 +200,7 @@ public sealed class SceneRenderQueue
             if (mesh.Transparent || IsHiddenByFog(mesh, lighting, cameraPosition))
                 continue;
 
-            DrawMesh(mesh, view, projection, cameraPosition, lighting,
-                geometryPass, depthEffect, depthFar);
+            DrawMesh(mesh, geometryPass, depthEffect);
         }
     }
 
@@ -185,8 +242,7 @@ public sealed class SceneRenderQueue
         return lighting.Fog.IsFullyFogged(mesh.LocalBounds, mesh.World, cameraPosition);
     }
 
-    private void DrawMesh(QueuedMesh mesh, Matrix view, Matrix projection, Vector3 cameraPosition,
-        SceneLighting lighting, GeometryPass geometryPass, Effect? depthEffect = null, float depthFar = 0f)
+    private void DrawMesh(QueuedMesh mesh, GeometryPass geometryPass, Effect? depthEffect = null)
     {
         Effect effect;
         if (geometryPass == GeometryPass.Depth)
@@ -197,8 +253,7 @@ public sealed class SceneRenderQueue
         else
             effect = mesh.Effect;
 
-        SetShaderParameters(mesh, effect, view, projection, cameraPosition,
-            lighting, geometryPass, depthFar);
+        GetParameterCache(effect).ApplyPerMesh(mesh, geometryPass);
 
         graphicsDevice.SetVertexBuffer(mesh.Vertices);
         graphicsDevice.Indices = mesh.Indices;
@@ -210,41 +265,14 @@ public sealed class SceneRenderQueue
         }
     }
 
-    private static void SetShaderParameters(QueuedMesh mesh, Effect effect, Matrix view,
-        Matrix projection, Vector3 cameraPosition, SceneLighting lighting,
-        GeometryPass geometryPass, float depthFar)
+    private EffectParameterCache GetParameterCache(Effect effect)
     {
-        EffectParameterCollection parameters = effect.Parameters;
-        parameters["World"]?.SetValue(mesh.World);
-        parameters["View"]?.SetValue(view);
-        parameters["Projection"]?.SetValue(projection);
-        parameters["CameraPosition"]?.SetValue(cameraPosition);
-        parameters["Bones"]?.SetValue(mesh.Bones);
-        parameters["ModelTexture"]?.SetValue(mesh.Texture);
-        parameters["AlphaCutoff"]?.SetValue(mesh.AlphaCutoff);
-
-        if (geometryPass == GeometryPass.Depth)
+        if (!parameterCaches.TryGetValue(effect, out EffectParameterCache? cache))
         {
-            // Этот шейдер пишет расстояние, поэтому свет и цвет тумана ему не нужны.
-            parameters["DepthFar"]?.SetValue(depthFar);
-            return;
+            cache = new EffectParameterCache(effect);
+            parameterCaches.Add(effect, cache);
         }
-
-        float alpha = 1f;
-        if (mesh.Transparent)
-            alpha = mesh.Opacity;
-        parameters["Alpha"]?.SetValue(alpha);
-        parameters["IsLamp"]?.SetValue(mesh.IsLamp ? 1f : 0f);
-        parameters["UseTexture"]?.SetValue(1f);
-        lighting.Apply(parameters);
-        lighting.Fog.Apply(parameters);
-
-        // Непрозрачный цвет получит туман позже, отдельным проходом.
-        // Стеклу нужен туман по его собственному расстоянию.
-        float fogEnabled = 0f;
-        if (geometryPass == GeometryPass.Transparent && lighting.Fog.Enabled)
-            fogEnabled = 1f;
-        parameters["FogEnabled"]?.SetValue(fogEnabled);
+        return cache;
     }
 
     private enum GeometryPass
@@ -262,6 +290,7 @@ public sealed class SceneRenderQueue
         public Texture2D Texture = null!;
         public Matrix World;
         public Matrix[] Bones = [];
+        public Matrix[] OwnedBones = [];
         public BoundingBox LocalBounds;
         public bool Skinned;
         public bool Transparent;
@@ -270,5 +299,115 @@ public sealed class SceneRenderQueue
         public bool IsLamp;
         public float ViewDepth;
         public int SubmissionIndex;
+    }
+
+    // Кэширует ссылки на параметры эффекта, чтобы не искать их по имени на каждом меше.
+    private sealed class EffectParameterCache
+    {
+        private readonly EffectParameterCollection parameters;
+        private readonly EffectParameter? world;
+        private readonly EffectParameter? view;
+        private readonly EffectParameter? projection;
+        private readonly EffectParameter? cameraPosition;
+        private readonly EffectParameter? bones;
+        private readonly EffectParameter? modelTexture;
+        private readonly EffectParameter? alphaCutoff;
+        private readonly EffectParameter? depthFar;
+        private readonly EffectParameter? alpha;
+        private readonly EffectParameter? isLamp;
+        private readonly EffectParameter? useTexture;
+        private readonly EffectParameter? fogEnabled;
+
+        private Matrix[]? lastBones;
+        private Texture2D? lastTexture;
+        private float lastAlpha = float.NaN;
+        private float lastAlphaCutoff = float.NaN;
+        private bool? lastIsLamp;
+
+        public EffectParameterCache(Effect effect)
+        {
+            parameters = effect.Parameters;
+            world = parameters["World"];
+            view = parameters["View"];
+            projection = parameters["Projection"];
+            cameraPosition = parameters["CameraPosition"];
+            bones = parameters["Bones"];
+            modelTexture = parameters["ModelTexture"];
+            alphaCutoff = parameters["AlphaCutoff"];
+            depthFar = parameters["DepthFar"];
+            alpha = parameters["Alpha"];
+            isLamp = parameters["IsLamp"];
+            useTexture = parameters["UseTexture"];
+            fogEnabled = parameters["FogEnabled"];
+        }
+
+        public void ApplyShared(Matrix viewMatrix, Matrix projectionMatrix, Vector3 camera,
+            SceneLighting lighting, GeometryPass geometryPass, float depthFarValue)
+        {
+            view?.SetValue(viewMatrix);
+            projection?.SetValue(projectionMatrix);
+            cameraPosition?.SetValue(camera);
+            lastBones = null;
+            lastTexture = null;
+            lastAlpha = float.NaN;
+            lastAlphaCutoff = float.NaN;
+            lastIsLamp = null;
+
+            if (geometryPass == GeometryPass.Depth)
+            {
+                depthFar?.SetValue(depthFarValue);
+                return;
+            }
+
+            useTexture?.SetValue(1f);
+            lighting.Apply(parameters);
+            lighting.Fog.Apply(parameters);
+
+            // Непрозрачный цвет получает туман позже отдельным проходом.
+            // Стеклу нужен туман по его собственному расстоянию.
+            float enabledFog = geometryPass == GeometryPass.Transparent && lighting.Fog.Enabled ? 1f : 0f;
+            fogEnabled?.SetValue(enabledFog);
+        }
+
+        public void ApplyPerMesh(QueuedMesh mesh, GeometryPass geometryPass)
+        {
+            world?.SetValue(mesh.World);
+
+            // Для статики все меши используют общий массив единичных костей,
+            // поэтому повторно заливать его не нужно. Скиннингу — всегда.
+            if (mesh.Skinned || !ReferenceEquals(lastBones, mesh.Bones))
+            {
+                bones?.SetValue(mesh.Bones);
+                lastBones = mesh.Bones;
+            }
+
+            if (!ReferenceEquals(lastTexture, mesh.Texture))
+            {
+                modelTexture?.SetValue(mesh.Texture);
+                lastTexture = mesh.Texture;
+            }
+
+            if (lastAlphaCutoff != mesh.AlphaCutoff)
+            {
+                alphaCutoff?.SetValue(mesh.AlphaCutoff);
+                lastAlphaCutoff = mesh.AlphaCutoff;
+            }
+
+            if (geometryPass == GeometryPass.Depth)
+                return;
+
+            float meshAlpha = mesh.Transparent ? mesh.Opacity : 1f;
+            if (lastAlpha != meshAlpha)
+            {
+                alpha?.SetValue(meshAlpha);
+                lastAlpha = meshAlpha;
+            }
+
+            if (lastIsLamp != mesh.IsLamp)
+            {
+                isLamp?.SetValue(mesh.IsLamp ? 1f : 0f);
+                lastIsLamp = mesh.IsLamp;
+            }
+        }
     }
 }

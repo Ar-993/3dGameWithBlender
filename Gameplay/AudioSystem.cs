@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Audio;
 using Microsoft.Xna.Framework.Media;
 
@@ -12,6 +13,8 @@ public sealed class AudioSystem : IDisposable
 {
     private readonly Dictionary<string, SoundEffect> effects =
         new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<int, PositionalVoice> positionalVoices = [];
+    private readonly List<int> staleVoiceKeys = [];
 
     private Song? music;
 
@@ -65,6 +68,147 @@ public sealed class AudioSystem : IDisposable
 
     public void Play(string name)
         => Play(effects.GetValueOrDefault(name));
+
+    // Пространственный звук: громкость падает с расстоянием, pan зависит от стороны от слушателя.
+    public void PlayAt(string name, Vector3 position, Vector3 listenerPosition,
+        Vector3 listenerRight, float range, float volumeScale = 1f)
+    {
+        SoundEffect? effect = effects.GetValueOrDefault(name);
+        if (effect is null || !float.IsFinite(range) || range <= 0f)
+            return;
+
+        Vector3 delta = position - listenerPosition;
+        float distance = delta.Length();
+        if (distance >= range)
+            return;
+
+        float inner = range * 0.15f;
+        float attenuation = distance <= inner
+            ? 1f
+            : MathF.Pow(1f - (distance - inner) / MathF.Max(0.001f, range - inner), 2f);
+
+        float pan = 0f;
+        if (distance > 0.001f && listenerRight.LengthSquared() > 0.001f)
+            pan = Math.Clamp(Vector3.Dot(delta / distance, Vector3.Normalize(listenerRight)), -1f, 1f) * 0.75f;
+
+        float volume = MasterVolume * EffectsVolume *
+            Math.Clamp(volumeScale, 0f, 1f) * attenuation;
+        if (volume > 0.001f)
+            effect.Play(volume, pitch: 0f, pan: pan);
+    }
+
+    // Управляемые позиционные источники (лампы): голос играет, пока источник активен
+    // и слушатель внутри радиуса; при выключении или уходе — останавливается.
+    public void UpdatePositionalSounds(ReadOnlySpan<LampSoundSource> sources,
+        Vector3 listenerPosition, Vector3 listenerRight)
+    {
+        foreach (PositionalVoice voice in positionalVoices.Values)
+            voice.Seen = false;
+
+        for (int i = 0; i < sources.Length; i++)
+        {
+            LampSoundSource source = sources[i];
+            if (string.IsNullOrWhiteSpace(source.Name))
+                continue;
+
+            bool audible = source.Active && float.IsFinite(source.Range) && source.Range > 0f;
+            float volume = 0f;
+            float pan = 0f;
+            if (audible)
+            {
+                Vector3 delta = source.Position - listenerPosition;
+                float distance = delta.Length();
+                if (distance >= source.Range)
+                {
+                    audible = false;
+                }
+                else
+                {
+                    float inner = source.Range * 0.15f;
+                    float attenuation = distance <= inner
+                        ? 1f
+                        : MathF.Pow(1f - (distance - inner) / MathF.Max(0.001f, source.Range - inner), 2f);
+                    volume = MasterVolume * EffectsVolume *
+                        Math.Clamp(source.Volume, 0f, 1f) * attenuation;
+                    if (volume <= 0.001f)
+                        audible = false;
+                    else if (distance > 0.001f && listenerRight.LengthSquared() > 0.001f)
+                        pan = Math.Clamp(Vector3.Dot(delta / distance, Vector3.Normalize(listenerRight)), -1f, 1f) * 0.75f;
+                }
+            }
+
+            if (!positionalVoices.TryGetValue(source.Index, out PositionalVoice? voice))
+            {
+                if (!audible)
+                    continue;
+                SoundEffect? effect = effects.GetValueOrDefault(source.Name);
+                if (effect is null)
+                    continue;
+                voice = new PositionalVoice
+                {
+                    Name = source.Name,
+                    Instance = effect.CreateInstance()
+                };
+                voice.Instance.IsLooped = true;
+                positionalVoices.Add(source.Index, voice);
+            }
+            else if (!string.Equals(voice.Name, source.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                voice.Instance.Stop();
+                voice.Dispose();
+                SoundEffect? effect = effects.GetValueOrDefault(source.Name);
+                if (effect is null)
+                {
+                    positionalVoices.Remove(source.Index);
+                    continue;
+                }
+                voice = new PositionalVoice
+                {
+                    Name = source.Name,
+                    Instance = effect.CreateInstance()
+                };
+                voice.Instance.IsLooped = true;
+                positionalVoices[source.Index] = voice;
+            }
+
+            voice.Seen = true;
+            if (!audible)
+            {
+                if (voice.Instance.State != SoundState.Stopped)
+                    voice.Instance.Stop();
+                continue;
+            }
+
+            voice.Instance.Volume = volume;
+            voice.Instance.Pan = pan;
+            if (voice.Instance.State != SoundState.Playing)
+                voice.Instance.Play();
+        }
+
+        staleVoiceKeys.Clear();
+        foreach ((int key, PositionalVoice voice) in positionalVoices)
+        {
+            if (!voice.Seen)
+                staleVoiceKeys.Add(key);
+        }
+        foreach (int key in staleVoiceKeys)
+        {
+            PositionalVoice voice = positionalVoices[key];
+            voice.Instance.Stop();
+            voice.Dispose();
+            positionalVoices.Remove(key);
+        }
+    }
+
+    public void StopPositionalSounds()
+    {
+        foreach (PositionalVoice voice in positionalVoices.Values)
+        {
+            voice.Instance.Stop();
+            voice.Dispose();
+        }
+        positionalVoices.Clear();
+    }
 
     internal void PlayFootstep(string prefix, int variant)
         => Play(FindFootstep(prefix, variant) ??
@@ -144,6 +288,7 @@ public sealed class AudioSystem : IDisposable
 
     public void Dispose()
     {
+        StopPositionalSounds();
         if (music is not null)
         {
             MediaPlayer.Stop();
@@ -155,5 +300,14 @@ public sealed class AudioSystem : IDisposable
             effect.Dispose();
 
         effects.Clear();
+    }
+
+    private sealed class PositionalVoice : IDisposable
+    {
+        public SoundEffectInstance Instance = null!;
+        public string Name = "";
+        public bool Seen;
+
+        public void Dispose() => Instance.Dispose();
     }
 }

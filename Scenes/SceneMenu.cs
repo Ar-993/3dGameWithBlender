@@ -129,6 +129,8 @@ namespace _3DLight.Scenes
         public void Update(GameTime gameTime)
         {
             gum.Update(gameTime);
+            level.UpdateLamps((float)gameTime.ElapsedGameTime.TotalSeconds);
+            audio?.UpdatePositionalSounds(level.LampSounds, cameraPosition, Vector3.Right);
             sceneRenderer.UpdateSnow(gameTime.ElapsedGameTime.TotalSeconds); // Двигаем снег, даже когда камера неподвижна
         }
 
@@ -198,6 +200,7 @@ namespace _3DLight.Scenes
         {
             if (disposed) return;
             disposed = true;
+            audio?.StopPositionalSounds();
             if (gumStarted) gum.Uninitialize();
             spriteBatch?.Dispose();
             sceneRenderer?.Dispose();

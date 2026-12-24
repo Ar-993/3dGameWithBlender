@@ -30,13 +30,6 @@ namespace _3DLight.Gameplay.World
             // This light follows the player even when the flashlight is off.
             Lighting.PointIntensity = 0.32f;
             Lighting.PointRange = 3.2f;
-
-            // Wide soft pools of cold light under the canopy.
-            Lighting.LampColor = new Vector3(0.55f, 0.86f, 1f);
-            Lighting.LampIntensity = 4f;
-            Lighting.LampRange = 14f;
-            Lighting.LampInnerAngle = 18f;
-            Lighting.LampOuterAngle = 38f;
         }
 
         public void UpdateFlashlight(bool togglePressed, ItemInteraction items, FirstPersonCamera camera, bool playerIsDead)

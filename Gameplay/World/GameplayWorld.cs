@@ -85,6 +85,8 @@ internal sealed class GameplayWorld : IDisposable
 
     public void Update(float seconds, GameplayInputFrame input)
     {
+        Level.UpdateLamps(seconds);
+        audio?.UpdatePositionalSounds(Level.LampSounds, Camera.Position, Camera.Right);
         if (Dialogue.IsOpen)
         {
             worldInteraction.UpdateDialogue(seconds, input);
@@ -195,6 +197,7 @@ internal sealed class GameplayWorld : IDisposable
             return;
 
         disposed = true;
+        audio?.StopPositionalSounds();
         Dialogue.Close();
         Weapons?.Dispose();
         Npcs?.Dispose();

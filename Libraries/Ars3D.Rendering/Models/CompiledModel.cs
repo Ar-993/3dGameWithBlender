@@ -10,6 +10,7 @@ namespace Ars3D.Rendering;
 public sealed class CompiledModel : IDisposable
 {
     private const int MaximumBoneCount = 72;
+    private static readonly Matrix[] StaticBoneTransforms = CreateIdentityBoneTransforms();
 
     private readonly GraphicsDevice graphicsDevice;
     private readonly RuntimeMesh[] runtimeMeshes;
@@ -43,6 +44,9 @@ public sealed class CompiledModel : IDisposable
         Hierarchy = new ModelHierarchy(modelData);
         localTransforms = (Matrix[])Hierarchy.LocalTransforms.Clone();
         globalTransforms = new Matrix[Hierarchy.NodeCount];
+
+        if (toonEffect.Techniques["ToonTechnique"] is { } technique)
+            toonEffect.CurrentTechnique = technique;
 
         var createdMeshes = new List<RuntimeMesh>(modelData.Meshes.Count);
         try
@@ -141,7 +145,6 @@ public sealed class CompiledModel : IDisposable
         RuntimeVertex[] vertices = ConvertVertices(sourceMesh.Vertices);
         VertexBuffer? vertexBuffer = null;
         IndexBuffer? indexBuffer = null;
-        Effect? meshEffect = null;
 
         try
         {
@@ -159,22 +162,18 @@ public sealed class CompiledModel : IDisposable
                 BufferUsage.WriteOnly);
             indexBuffer.SetData(sourceMesh.Indices);
 
-            meshEffect = toonEffect.Clone();
-            if (sourceMesh.Bones.Length == 0)
-                meshEffect.CurrentTechnique = meshEffect.Techniques["StaticTechnique"]
-                    ?? meshEffect.Techniques["ToonTechnique"];
+            // Все меши используют общий Effect из ContentManager, без клона на каждый меш.
             return new RuntimeMesh(
                 sourceMesh,
                 vertexBuffer,
                 indexBuffer,
-                meshEffect,
-                CreateIdentityBoneTransforms(),
+                toonEffect,
+                sourceMesh.Bones.Length == 0 ? StaticBoneTransforms : CreateIdentityBoneTransforms(),
                 texture,
                 BoundingBox.CreateFromPoints(sourceMesh.Vertices.Select(v => ToXnaVector3(v.Position))));
         }
         catch
         {
-            meshEffect?.Dispose();
             indexBuffer?.Dispose();
             vertexBuffer?.Dispose();
             throw;
@@ -495,7 +494,7 @@ public sealed class CompiledModel : IDisposable
         {
             VertexBuffer.Dispose();
             IndexBuffer.Dispose();
-            Effect.Dispose();
+            // Effect общий и принадлежит ContentManager — здесь его освобождать нельзя.
         }
     }
 

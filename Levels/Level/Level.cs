@@ -24,7 +24,7 @@ public sealed class Level : IDisposable
     private const string DefaultTexturePath = "Assets/level.fbm/palette_0";
 
     private readonly LevelVisuals visuals = new();
-    private Vector3[] lampCenters = [];
+    private readonly LevelLamps lamps = new();
     private readonly Vector4[] snowMin = new Vector4[8]; // Запоминаем минимумы для восьми зон уровня
     private readonly Vector4[] snowMax = new Vector4[8]; // Запоминаем максимумы в том же порядке
 
@@ -46,6 +46,8 @@ public sealed class Level : IDisposable
         Interactions = new LevelInteractions(Geometry);
         debugRenderer = new LevelDebugRenderer(Geometry);
     }
+
+    public ReadOnlySpan<LampSoundSource> LampSounds => lamps.SoundSources;
 
     // ---------- Загрузка ----------
 
@@ -85,10 +87,7 @@ public sealed class Level : IDisposable
             replacementDecals = LevelDecals.Load(graphicsDevice, toonEffect, modelName,
                 replacement.Data, replacement.Hierarchy);
             InitializeGeometry(replacement.Data, replacement.Hierarchy, doors);
-            lampCenters = Geometry.Platforms
-                .Where(p => replacement.Data.Meshes[p.Id].MaterialName == "Light")
-                .Select(p => (p.Bounds.Min + p.Bounds.Max) * 0.5f)
-                .ToArray();
+            lamps.Rebuild(Geometry, replacement.Data, modelName);
         }
         catch
         {
@@ -136,6 +135,7 @@ public sealed class Level : IDisposable
 
     public void Dispose()
     {
+        lamps.Clear();
         visuals.Dispose();
         debugRenderer.Dispose();
         Geometry.Clear();
@@ -198,10 +198,12 @@ public sealed class Level : IDisposable
 
     // ---------- Отрисовка ----------
 
+    public void UpdateLamps(float seconds) => lamps.Update(seconds);
+
     public void Draw(Matrix view, Matrix projection, SceneLighting lighting, SceneRenderQueue? renderQueue = null)
     {
         Matrix[]? doorTransforms = Geometry.Doors?.LocalTransforms;
-        lighting.SetLampCenters(lampCenters);
+        lamps.Apply(lighting);
         snowMin.CopyTo(lighting.SnowZoneMin, 0); // Копируем минимумы и флаги без создания массива
         snowMax.CopyTo(lighting.SnowZoneMax, 0); // Копируем соответствующие максимумы
         visuals.Draw(doorTransforms, view, projection, lighting, renderQueue);
